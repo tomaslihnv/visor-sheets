@@ -29,7 +29,8 @@ export function infoColumnas(layout: Layout, unidades: Map<string, Unidad>): Map
     const base = us.filter((u) => u.categoria !== 'piloto')
     info.set(col, {
       torre: masFrecuente(ns.map((n) => /^\d+([A-Z])$/.exec(n)?.[1] ?? '')),
-      numero: (parseInt(ns[0]) || 0) % 100,
+      // Planta típica (piso 9 en Tomás Moro), no la primera fila: el piso 10 y el 1 tienen otra numeración.
+      numero: parseInt(masFrecuente(ns.map((n) => String((parseInt(n) || 0) % 100)))) || 0,
       tipo: masFrecuente(us.map((u) => u.tipo)),
       sub2: masFrecuente(us.map((u) => u.sub2)),
       orientacion: masFrecuente(us.map((u) => u.orientacion)),
