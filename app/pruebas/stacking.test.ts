@@ -62,6 +62,7 @@ describe('stacking de Tomás Moro', () => {
     expect(cols.get(1)?.torre).toBe('B')
     expect(cols.get(20)?.torre).toBe('A')
     expect(cols.has(19)).toBe(false) // separador entre torres
+    expect(cols.get(8)?.numero).toBe(12) // 912B, no 1006B del piso 10
     expect(cambiosDeOrientacion(LAYOUT_TM.maxCol, cols).size).toBeGreaterThan(3)
   })
 
