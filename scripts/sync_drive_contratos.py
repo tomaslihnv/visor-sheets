@@ -22,6 +22,8 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 from google.oauth2 import service_account
 
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')  # nombres con tildes en la consola/log de Windows (cp1252)
+
 ROOT = Path(__file__).resolve().parent.parent
 CREDS_JSON = ROOT / 'visor-de-rent-roll-situ-77333dd6d7c0.json'
 CONTRATOS = ROOT.parent / 'INSITU Due Dilligence 20260812' / 'Contratos'
