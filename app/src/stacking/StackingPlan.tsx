@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'rea
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { useUnidades } from '../datos/useUnidades'
-import { DRIVE } from '../drive'
+import { useDrive } from '../drive'
 import { bodegasPorPiso, construirBodegas, construirEstacionamientos, pisosSubterraneo } from '../dominio/subterraneo'
 import { cambiosDeOrientacion, infoColumnas } from '../dominio/encabezados'
 import { metricasDeptos, metricasSimple, proyeccionDelMes } from '../dominio/metricas'
@@ -55,6 +55,7 @@ function useAjusteAlAncho(activo: boolean, clave: string) {
 export function StackingPlan({ edificio }: { edificio: Edificio }) {
   const layout = edificio.layout
   const { estatus, unidades } = useUnidades(edificio)
+  const drive = useDrive(edificio.id)
   const est = useHoja(edificio, 'est')
   const bod = useHoja(edificio, 'bod')
   const evol = useHoja(edificio, 'evolucion')
@@ -114,7 +115,7 @@ export function StackingPlan({ edificio }: { edificio: Edificio }) {
           <div ref={contenido} className="w-max" style={{ zoom }}>
             <Grilla layout={layout} unidades={unidades} columnas={columnas} divisorias={cambiosDeOrientacion(layout.maxCol, columnas)}
               bodegasArriba={bodegasPorPiso(bodegas)} subterraneo={pisosSubterraneo(estac, bodegas)}
-              filtros={filtros} conTipologia={conTipologia} conCabecera={conCabecera} eventos={eventos} drive={DRIVE[edificio.id]}
+              filtros={filtros} conTipologia={conTipologia} conCabecera={conCabecera} eventos={eventos} drive={drive}
               cargando={{ unidades: estatus.cargando, subterraneo: est.cargando || bod.cargando }} />
           </div>
         </div>

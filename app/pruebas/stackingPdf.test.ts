@@ -6,6 +6,10 @@ import { EDIFICIOS } from '../src/edificios'
 import { construirUnidades } from '../src/dominio/unidades'
 import { construirBodegas, construirEstacionamientos } from '../src/dominio/subterraneo'
 import { generarStackingPdf } from '../src/stacking/pdf'
+import { DRIVE, leerCarpetas } from '../src/drive'
+
+// En la app las carga el plano desde el sitio publicado; aquí, desde los mismos CSV del repo.
+for (const id of ['irr', 'ech', 'tm']) DRIVE[id] = leerCarpetas(readFileSync(new URL(`../../data/drive-folders-${id}.csv`, import.meta.url), 'utf8'))
 
 const leer = (f: string) => Papa.parse<Fila>(readFileSync(new URL(`./datos/${f}`, import.meta.url), 'utf8').trim(), { header: true, skipEmptyLines: true }).data
 const pdf = (id: string, conLinks: boolean) => {
@@ -22,6 +26,6 @@ describe.each(['irr', 'ech', 'tm'])('stacking en PDF · %s', (id) => {
   })
   it('los links a Drive aparecen solo si se piden', () => {
     expect(links(pdf(id, false).output())).toBe(0)
-    if (id !== 'tm') expect(links(pdf(id, true).output())).toBeGreaterThan(100) // Tomás Moro aún no tiene carpetas
+    expect(links(pdf(id, true).output())).toBeGreaterThan(id === 'tm' ? 15 : 100) // Tomás Moro: solo las unidades con contrato tienen carpeta
   })
 })
