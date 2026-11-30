@@ -1,5 +1,5 @@
 // Carpeta de Drive con los contratos de cada unidad, estacionamiento y bodega (número → id de carpeta).
-// Se leen del sitio publicado (data/drive-folders-<edificio>.csv), que mantiene scripts/sync_drive_contratos.py:
+// Se leen del sitio publicado (data/drive-folders-<edificio>.csv), que mantiene el repo insitu-contratos (privado):
 // una carpeta nueva no requiere recompilar la app.
 import Papa from 'papaparse'
 import { useEffect, useState } from 'react'
