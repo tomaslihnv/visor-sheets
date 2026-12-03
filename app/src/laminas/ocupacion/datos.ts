@@ -35,12 +35,65 @@ export interface Opciones {
   hasta: ClaveMes
 }
 
+// Cuadro junto al gráfico: el mes del reporte contra su presupuesto y contra el mismo mes del año anterior.
+// null = no aplica (sin presupuesto ese mes, o el edificio aún no operaba hace un año): la celda queda vacía.
+export interface Comparacion {
+  nombre: string
+  tipo: 'un' | 'pct'
+  mes: number | null
+  presupuesto: number | null
+  anterior: number | null
+}
+
+// Lámina siguiente: la hoja Evolución tal cual, fila por fila, en el período del gráfico.
+export interface FilaDesglose {
+  nombre: string
+  tipo: 'un' | 'pct'
+  estilo: 'normal' | 'presupuesto' | 'total'
+  separar: boolean // deja un espacio antes (separa los grupos, como en la hoja)
+  valores: (number | null)[] // uno por mes de `Desglose.meses`
+}
+export interface Desglose {
+  meses: { mes: ClaveMes; etiqueta: string; proyectado: boolean }[]
+  filas: FilaDesglose[]
+}
+
 export interface LaminaOcupacion {
   mesReporte: ClaveMes
   tabla: MesFlujo[]
   puntos: PuntoOcupacion[]
   totalUnidades: number | null
+  comparacion: Comparacion[]
+  desglose: Desglose
 }
+
+// Filas del desglose, en el orden y con los grupos de la hoja. null = separador.
+const FILAS_DESGLOSE: ([string, string, 'un' | 'pct', FilaDesglose['estilo']] | null)[] = [
+  ['Nuevos arriendos reales', 'NUEVOS ARRIENDOS REALES', 'un', 'normal'],
+  ['Nuevos arriendos presupuesto', 'NUEVOS ARRIENDOS PRESUPUESTO', 'un', 'presupuesto'],
+  ['Nuevos arriendos (reales + forecast)', 'NUEVOS ARRIENDOS (REALES + FORECAST)', 'un', 'total'],
+  null,
+  ['Salidas x no renovación reales', 'SALIDAS X NO RENOVACION REALES', 'un', 'normal'],
+  ['Salidas x no renovación presupuesto', 'SALIDAS X NO RENOVACION PRESUPUESTO', 'un', 'presupuesto'],
+  ['Salidas x no renovación (real + forecast)', 'SALIDAS X NO RENOVACION (REAL + FORECAST)', 'un', 'normal'],
+  null,
+  ['Salidas anticipadas reales', 'SALIDAS ANTICIPADAS REALES', 'un', 'normal'],
+  ['Salidas anticipadas presupuesto', 'SALIDAS ANTICIPADAS PRESUPUESTO', 'un', 'presupuesto'],
+  ['Salidas anticipadas (real + forecast)', 'SALIDAS ANTICIPADAS (REAL + FORECAST)', 'un', 'normal'],
+  ['Salidas (reales + forecast)', 'SALIDAS (REALES + FORECAST)', 'un', 'total'],
+  null,
+  ['Nuevos arriendos netos reales', 'NUEVOS ARRIENDOS NETOS REALES', 'un', 'normal'],
+  ['Nuevos arriendos netos presupuesto', 'NUEVOS ARRIENDOS NETOS PRESUPUESTO', 'un', 'presupuesto'],
+  ['Nuevos arriendos netos (reales + forecast)', 'NUEVOS ARRIENDOS NETOS (REALES + FORECAST)', 'un', 'total'],
+  null,
+  ['Arriendos acumulados reales (un.)', 'ARRIENDOS ACUMULADOS REALES (UN.)', 'un', 'normal'],
+  ['Arriendos acumulados presupuesto (un.)', 'ARRIENDOS ACUMULADOS PRESUPUESTO (UN.)', 'un', 'presupuesto'],
+  ['Arriendos acumulados (reales + forecast) (un.)', 'ARRIENDOS ACUMULADOS (REALES + FORECAST) (UN.)', 'un', 'total'],
+  null,
+  ['Arriendos acumulados reales (%)', 'ARRIENDOS ACUMULADOS REALES (%)', 'pct', 'normal'],
+  ['Arriendos acumulados presupuesto (%)', 'ARRIENDOS ACUMULADOS PRESUPUESTO (%)', 'pct', 'presupuesto'],
+  ['Arriendos acumulados (reales + forecast) (%)', 'ARRIENDOS ACUMULADOS (REALES + FORECAST) (%)', 'pct', 'total'],
+]
 
 function columnas(filas: Fila[]) {
   const h = filas.length ? Object.keys(filas[0]) : []
@@ -53,6 +106,9 @@ function columnas(filas: Fila[]) {
     salidasNoRenovacion: exacta('SALIDAS X NO RENOVACION REALES'),
     salidasAnticipadas: exacta('SALIDAS ANTICIPADAS REALES'),
     presupuestoNeto: exacta('NUEVOS ARRIENDOS NETOS PRESUPUESTO'),
+    presupuestoIngresos: exacta('NUEVOS ARRIENDOS PRESUPUESTO'),
+    presupuestoNoRenovacion: exacta('SALIDAS X NO RENOVACION PRESUPUESTO'),
+    presupuestoAnticipadas: exacta('SALIDAS ANTICIPADAS PRESUPUESTO'),
     realUn: exacta('ARRIENDOS ACUMULADOS REALES (UN.)'),
     presupuestoUn: exacta('ARRIENDOS ACUMULADOS PRESUPUESTO (UN.)'),
     forecastUn: exacta('ARRIENDOS ACUMULADOS (REALES + FORECAST) (UN.)'),
@@ -136,8 +192,54 @@ export function laminaOcupacion(filas: Fila[], o: Opciones): LaminaOcupacion {
     }
   })
 
-  return { mesReporte: o.mesReporte, tabla, puntos, totalUnidades: total }
+  // Comparación. Dentro de un mes que existe, una celda vacía es cero (como en la tabla); un mes que no aplica
+  // (sin presupuesto, o antes del primer arriendo) deja toda su columna vacía.
+  const real = (f: Fila | undefined) => {
+    if (!f || valor(f, c.realUn) === null) return null
+    const ingresos = valor(f, c.ingresos) ?? 0
+    const salidas = (valor(f, c.salidasNoRenovacion) ?? 0) + (valor(f, c.salidasAnticipadas) ?? 0)
+    return { ingresos, salidas, neto: ingresos - salidas, un: valor(f, c.realUn), pct: pct(valor(f, c.realUn)) }
+  }
+  const actual = real(mapa.get(o.mesReporte))
+  const anterior = real(mapa.get(sumarMeses(o.mesReporte, -12)))
+  const fp = mapa.get(o.mesReporte)
+  const ppto = fp && valor(fp, c.presupuestoUn) !== null ? {
+    ingresos: valor(fp, c.presupuestoIngresos) ?? 0,
+    salidas: (valor(fp, c.presupuestoNoRenovacion) ?? 0) + (valor(fp, c.presupuestoAnticipadas) ?? 0),
+    neto: valor(fp, c.presupuestoNeto) ?? 0,
+    un: valor(fp, c.presupuestoUn),
+    pct: pct(valor(fp, c.presupuestoUn)),
+  } : null
+  const comparacion: Comparacion[] = ([
+    ['Ingresos', 'ingresos', 'un'], ['Salidas', 'salidas', 'un'], ['Neto', 'neto', 'un'],
+    ['Arriendos acumulados (un.)', 'un', 'un'], ['Ocupación', 'pct', 'pct'],
+  ] as const).map(([nombre, k, tipo]) => ({ nombre, tipo, mes: actual?.[k] ?? null, presupuesto: ppto?.[k] ?? null, anterior: anterior?.[k] ?? null }))
+
+  // Desglose: la hoja tal cual en el período del gráfico (los meses fuera de la hoja no aparecen).
+  const h = filas.length ? Object.keys(filas[0]) : []
+  const mesesDesglose = mesesEntre(o).filter((m) => mapa.has(m))
+  let separar = false
+  const filasDesglose: FilaDesglose[] = []
+  for (const def of FILAS_DESGLOSE) {
+    if (!def) { separar = true; continue }
+    const [nombre, encabezado, tipo, estilo] = def
+    const col = buscarColumna(h, (k) => k === encabezado)
+    const leer = tipo === 'pct' ? porcentaje : numero
+    filasDesglose.push({ nombre, tipo, estilo, separar, valores: mesesDesglose.map((m) => (col ? leer(mapa.get(m)![col]) : null)) })
+    separar = false
+  }
+  const desglose: Desglose = {
+    meses: mesesDesglose.map((mes) => ({ mes, etiqueta: etiquetaMes(mes), proyectado: mes > o.mesReporte })),
+    filas: filasDesglose,
+  }
+
+  return { mesReporte: o.mesReporte, tabla, puntos, totalUnidades: total, comparacion, desglose }
 }
+
+// Celdas de la comparación: vacías si no aplica.
+export const formatoComparacion = (v: number | null, tipo: 'un' | 'pct') => (v === null ? '' : tipo === 'pct' ? formatoPct(v) : formatoNumero(v))
+// Celdas del desglose: como la hoja, un vacío es "-" (cero).
+export const formatoDesglose = (v: number | null, tipo: 'un' | 'pct') => (tipo === 'pct' ? (v === null ? '-' : `${Math.round(v)}%`) : formatoNumero(v ?? 0))
 
 export const formatoPct = (v: number | null) => (v === null ? '—' : `${Math.round(v)}%`)
 // Variación en unidades: con signo + si supera el presupuesto; negativos entre paréntesis como el resto de la tabla.

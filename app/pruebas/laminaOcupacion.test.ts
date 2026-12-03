@@ -4,8 +4,8 @@ import PptxGenJS from 'pptxgenjs'
 import { describe, expect, it } from 'vitest'
 import type { Fila } from '../src/datos/hojas'
 import { numero } from '../src/datos/numeros'
-import { COLUMNAS_TABLA, laminaOcupacion, opcionesPorDefecto } from '../src/laminas/ocupacion/datos'
-import { agregarLaminaOcupacion } from '../src/laminas/ocupacion/pptx'
+import { COLUMNAS_TABLA, formatoComparacion, formatoDesglose, laminaOcupacion, opcionesPorDefecto } from '../src/laminas/ocupacion/datos'
+import { agregarLaminaOcupacion, agregarLaminasDesglose } from '../src/laminas/ocupacion/pptx'
 import type { Edificio } from '../src/edificios'
 import { ubicarEtiquetas } from '../src/laminas/etiquetas'
 import { etiquetasOcupacion } from '../src/laminas/ocupacion/etiquetas'
@@ -56,12 +56,57 @@ describe('lámina de ocupación · Irarrázaval', () => {
   })
 })
 
-it('arma la lámina de PowerPoint', async () => {
+describe('comparación: mes del reporte vs. presupuesto y año anterior', () => {
+  const fila = (l: ReturnType<typeof laminaOcupacion>, nombre: string) => l.comparacion.find((c) => c.nombre === nombre)!
+
+  it('Irarrázaval sep-25: real, presupuesto y sep-24', () => {
+    const l = laminaOcupacion(leer('irr_evolucion.csv'), { mesReporte: '2025-09', mesesTabla: 6, desde: '2025-01', hasta: '2026-12' })
+    expect(fila(l, 'Ingresos')).toMatchObject({ mes: 5, presupuesto: 11, anterior: 12 })
+    expect(fila(l, 'Salidas')).toMatchObject({ mes: 8, presupuesto: 7, anterior: 0 })
+    expect(fila(l, 'Neto')).toMatchObject({ mes: -3, presupuesto: 4, anterior: 12 })
+    expect(fila(l, 'Ocupación').mes).toBeGreaterThan(fila(l, 'Ocupación').anterior!)
+  })
+
+  it('Tomás Moro oct-26: sin año anterior (el edificio partió ese mes), la columna queda vacía', () => {
+    const filas = leer('tm_evolucion.csv')
+    const l = laminaOcupacion(filas, opcionesPorDefecto(filas, hoy)!)
+    expect(l.comparacion.every((c) => c.anterior === null)).toBe(true)
+    expect(formatoComparacion(null, 'un')).toBe('')
+    expect(fila(l, 'Ingresos').mes).toBe(5)
+  })
+})
+
+describe('desglose: la hoja Evolución en el período del gráfico', () => {
+  const filas = leer('irr_evolucion.csv')
+  const l = laminaOcupacion(filas, { mesReporte: '2025-09', mesesTabla: 6, desde: '2025-01', hasta: '2025-12' })
+
+  it('un mes por columna, con los proyectados marcados, y todas las filas de la hoja', () => {
+    expect(l.desglose.meses.map((m) => m.mes)).toEqual(Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}`))
+    expect(l.desglose.meses.filter((m) => m.proyectado).map((m) => m.mes)).toEqual(['2025-10', '2025-11', '2025-12'])
+    expect(l.desglose.filas).toHaveLength(19) // las 19 filas de la hoja
+    expect(l.desglose.filas.every((f) => f.valores.length === 12)).toBe(true)
+  })
+
+  it('valores tal cual la hoja; un vacío se muestra como "-"', () => {
+    const sep = l.desglose.meses.findIndex((m) => m.mes === '2025-09')
+    const v = (nombre: string) => l.desglose.filas.find((f) => f.nombre === nombre)!.valores[sep]
+    expect(v('Nuevos arriendos reales')).toBe(5)
+    expect(v('Salidas (reales + forecast)')).toBe(8)
+    expect(v('Nuevos arriendos netos reales')).toBe(-3)
+    expect(v('Arriendos acumulados reales (%)')).toBe(72)
+    expect(formatoDesglose(null, 'un')).toBe('-')
+    expect(formatoDesglose(-3, 'un')).toBe('(3)')
+  })
+})
+
+it('arma la lámina de PowerPoint, con el desglose repartido en láminas de 18 meses', async () => {
   const filas = leer('tm_evolucion.csv')
-  const l = laminaOcupacion(filas, opcionesPorDefecto(filas, hoy)!)
+  const l = laminaOcupacion(filas, { ...opcionesPorDefecto(filas, hoy)!, desde: '2026-10', hasta: '2029-03' }) // 30 meses
   const pptx = new PptxGenJS()
   pptx.layout = 'LAYOUT_WIDE'
-  agregarLaminaOcupacion(pptx, { nombre: 'INSITU Tomás Moro', color: { linea: '#c9ac80', base: '#956e37' } } as unknown as Edificio, l, 1)
+  const edificio = { nombre: 'INSITU Tomás Moro', color: { linea: '#c9ac80', base: '#956e37' } } as unknown as Edificio
+  agregarLaminaOcupacion(pptx, edificio, l, 1)
+  expect(agregarLaminasDesglose(pptx, edificio, l, 2)).toBe(2)
   const archivo = (await pptx.write({ outputType: 'nodebuffer' })) as Buffer
   expect(archivo.length).toBeGreaterThan(10_000)
   if (process.env.SALIDA_LAMINAS) writeFileSync(`${process.env.SALIDA_LAMINAS}/ocupacion.pptx`, archivo)
