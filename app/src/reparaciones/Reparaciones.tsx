@@ -29,7 +29,7 @@ export function Reparaciones({ edificio }: { edificio: Edificio }) {
   const meses = useMemo(() => vencimientosConReparaciones(filasRep, filasCon), [filasRep, filasCon])
   const detalle = useMemo(() => (mes ? detalleDelMes(filasRep, filasCon, mes) : []), [filasRep, filasCon, mes])
 
-  if (!edificio.hojas.reparacion) return <Mensaje>{edificio.nombre} todavía no tiene hoja de Reparación.</Mensaje>
+  if (!edificio.hojas.includes('reparacion')) return <Mensaje>{edificio.nombre} todavía no tiene hoja de Reparación.</Mensaje>
   if ('error' in rep) return <Mensaje>No se pudo leer la hoja Reparación: {rep.error}</Mensaje>
 
   const conteo = Object.fromEntries(ORDEN.map((e) => [e, 0])) as Record<(typeof ORDEN)[number], number>

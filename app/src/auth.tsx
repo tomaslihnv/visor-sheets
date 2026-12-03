@@ -18,12 +18,18 @@ const auth = getAuth(app)
 const proveedor = new GoogleAuthProvider()
 proveedor.setCustomParameters({ prompt: 'select_account' })
 
-// ponytail: el dominio se valida solo en el navegador, igual que en el visor anterior. Pasa al servidor
-// cuando las hojas se lean con la cuenta de servicio.
+// Aquí solo decide qué pantalla mostrar: el control que protege los datos lo hace el Apps Script que entrega
+// las hojas (apps-script/Codigo.gs), con el token de la sesión.
 const DOMINIOS = ['situ.cl', 'insiturentas.cl']
 const permitido = (email: string | null) => !!email && DOMINIOS.some((d) => email.endsWith('@' + d))
 
 export const salir = () => signOut(auth)
+
+// Token de Firebase de la sesión actual (Firebase lo renueva solo cuando vence).
+export async function tokenSesion(): Promise<string> {
+  if (!auth.currentUser) throw new Error('No hay sesión iniciada')
+  return auth.currentUser.getIdToken()
+}
 
 export function ConLogin({ children }: { children: (usuario: User) => ReactNode }) {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)

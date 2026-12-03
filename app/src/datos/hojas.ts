@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Papa from 'papaparse'
 import type { Edificio, Hoja } from '../edificios'
+import { tokenSesion } from '../auth'
 
 export type Fila = Record<string, string>
 
@@ -22,34 +23,46 @@ export function leerContratos(csv: string): Fila[] {
     .map((f) => Object.fromEntries(encabezados.map((h, i) => [h, f[i] ?? ''])))
 }
 
-export function cargarHoja(url: string, leer: (csv: string) => Fila[] = (csv) => Papa.parse<Fila>(csv.trim(), { header: true, skipEmptyLines: true }).data): Promise<Fila[]> {
-  if (!cache.has(url)) {
-    const p = fetch(url)
+// Apps Script que entrega las pestañas de los Rent Roll automáticos a usuarios con sesión (apps-script/Codigo.gs).
+// Las planillas ya no se publican en la web: el script las lee como la cuenta que lo publicó.
+export const URL_HOJAS = ''
+
+const leerCsv = (csv: string) => Papa.parse<Fila>(csv.trim(), { header: true, skipEmptyLines: true }).data
+
+export function cargarHoja(edificio: string, hoja: Hoja, leer: (csv: string) => Fila[] = leerCsv): Promise<Fila[]> {
+  const clave = `${edificio}/${hoja}`
+  if (!cache.has(clave)) {
+    const p = tokenSesion()
+      // text/plain: el navegador no pide permiso CORS previo, que Apps Script no sabe responder.
+      .then((token) => fetch(URL_HOJAS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token, edificio, hoja }) }))
       .then((r) => {
-        if (!r.ok) throw new Error(`La hoja respondió ${r.status}`)
-        return r.text()
+        if (!r.ok) throw new Error(`El servidor de hojas respondió ${r.status}`)
+        return r.json() as Promise<{ filas?: string[][]; error?: string }>
       })
-      .then(leer)
-    p.catch(() => cache.delete(url)) // un error no queda guardado: se reintenta la próxima vez
-    cache.set(url, p)
+      .then((r) => {
+        if (!r.filas) throw new Error(r.error ?? 'Respuesta inválida del servidor de hojas')
+        return leer(Papa.unparse(r.filas)) // mismas filas que el CSV publicado: los lectores no cambian
+      })
+    p.catch(() => cache.delete(clave)) // un error no queda guardado: se reintenta la próxima vez
+    cache.set(clave, p)
   }
-  return cache.get(url)!
+  return cache.get(clave)!
 }
 
 export type Estado<T> = { cargando: true } | { cargando: false; error: string } | { cargando: false; datos: T }
 
 export function useHoja(edificio: Edificio, hoja: Hoja): Estado<Fila[]> {
-  const url = edificio.hojas[hoja]
+  const tiene = edificio.hojas.includes(hoja)
   const [estado, setEstado] = useState<Estado<Fila[]>>({ cargando: true })
   useEffect(() => {
-    if (!url) return setEstado({ cargando: false, error: `${edificio.nombre} no tiene la hoja "${hoja}" configurada` })
+    if (!tiene) return setEstado({ cargando: false, error: `${edificio.nombre} no tiene la hoja "${hoja}" configurada` })
     let vigente = true
     setEstado({ cargando: true })
-    cargarHoja(url, hoja === 'contratos' ? leerContratos : undefined).then(
+    cargarHoja(edificio.id, hoja, hoja === 'contratos' ? leerContratos : undefined).then(
       (datos) => vigente && setEstado({ cargando: false, datos }),
       (e: Error) => vigente && setEstado({ cargando: false, error: e.message }),
     )
     return () => { vigente = false }
-  }, [url, edificio.nombre, hoja])
+  }, [tiene, edificio.id, edificio.nombre, hoja])
   return estado
 }
