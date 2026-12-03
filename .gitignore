@@ -8,3 +8,4 @@ node_modules/
 __pycache__/
 !apps-script/appsscript.json
 !apps-script/.clasp.json
+*.tsbuildinfo

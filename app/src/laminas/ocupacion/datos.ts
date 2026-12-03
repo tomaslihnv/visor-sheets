@@ -6,8 +6,9 @@ import { claveDeFecha, etiquetaMes, mesActual, mesesEntre, sumarMeses, type Clav
 import { numero, porcentaje } from '../../datos/numeros'
 
 export const META_OCUPACION = 90
-// Columnas de la tabla: las que caben en la lámina. Los meses reales se completan hacia la derecha con la proyección.
-export const COLUMNAS_TABLA = 12
+// Columnas de la tabla: meses reales desde el inicio hasta el mes del reporte; si no caben, los últimos que caben
+// (18 con la letra de la lámina: siempre más de un año).
+export const COLUMNAS_TABLA = 18
 
 export interface MesFlujo {
   mes: ClaveMes
@@ -17,7 +18,6 @@ export interface MesFlujo {
   neto: number // ingresos − salidas
   presupuesto: number | null // neto presupuestado
   variacion: number | null // neto − presupuesto, en unidades
-  proyectado: boolean // después del mes del reporte: valores de forecast
 }
 
 export interface PuntoOcupacion {
@@ -30,7 +30,6 @@ export interface PuntoOcupacion {
 
 export interface Opciones {
   mesReporte: ClaveMes
-  mesesTabla: number // meses reales (terminando en el del reporte); el resto de las columnas es proyección
   desde: ClaveMes
   hasta: ClaveMes
 }
@@ -100,9 +99,6 @@ function columnas(filas: Fila[]) {
   const exacta = (nombre: string) => buscarColumna(h, (k) => k === nombre)
   return {
     ingresos: exacta('NUEVOS ARRIENDOS REALES'),
-    ingresosForecast: exacta('NUEVOS ARRIENDOS (REALES + FORECAST)'),
-    salidasNoRenovacionForecast: exacta('SALIDAS X NO RENOVACION (REAL + FORECAST)'),
-    salidasAnticipadasForecast: exacta('SALIDAS ANTICIPADAS (REAL + FORECAST)'),
     salidasNoRenovacion: exacta('SALIDAS X NO RENOVACION REALES'),
     salidasAnticipadas: exacta('SALIDAS ANTICIPADAS REALES'),
     presupuestoNeto: exacta('NUEVOS ARRIENDOS NETOS PRESUPUESTO'),
@@ -151,7 +147,7 @@ export function opcionesPorDefecto(filas: Fila[], hoy = new Date()): Opciones | 
   const mesReporte = (conReal.at(-1) ?? meses[0])[0]
   const primero = meses[0][0]
   const desde = sumarMeses(mesReporte, -11) > primero ? sumarMeses(mesReporte, -11) : primero
-  return { mesReporte, mesesTabla: 6, desde, hasta: meses.at(-1)![0] }
+  return { mesReporte, desde, hasta: meses.at(-1)![0] }
 }
 
 export function laminaOcupacion(filas: Fila[], o: Opciones): LaminaOcupacion {
@@ -161,21 +157,17 @@ export function laminaOcupacion(filas: Fila[], o: Opciones): LaminaOcupacion {
   const pct = (u: number | null) => (u === null || !total ? null : (u / total) * 100)
 
   const tabla: MesFlujo[] = []
-  for (let i = -(o.mesesTabla - 1); tabla.length < COLUMNAS_TABLA; i++) {
+  for (let i = -(COLUMNAS_TABLA - 1); i <= 0; i++) {
     const mes = sumarMeses(o.mesReporte, i)
-    if (i > 0 && !mapa.has(mes) && mes > [...mapa.keys()].sort().at(-1)!) break // se acabó la hoja
-    const f = mapa.get(mes)
+    const f = mapa.get(mes) // antes del inicio del edificio no hay fila: esas columnas no van
     if (!f) continue
-    const proyectado = i > 0
     // Una celda vacía es cero (no hubo ingresos o salidas ese mes).
-    const ingresos = valor(f, proyectado ? c.ingresosForecast : c.ingresos) ?? 0
-    const salidas = proyectado
-      ? (valor(f, c.salidasNoRenovacionForecast) ?? 0) + (valor(f, c.salidasAnticipadasForecast) ?? 0)
-      : (valor(f, c.salidasNoRenovacion) ?? 0) + (valor(f, c.salidasAnticipadas) ?? 0)
+    const ingresos = valor(f, c.ingresos) ?? 0
+    const salidas = (valor(f, c.salidasNoRenovacion) ?? 0) + (valor(f, c.salidasAnticipadas) ?? 0)
     const neto = ingresos - salidas
     const presupuesto = valor(f, c.presupuestoNeto)
     tabla.push({
-      mes, etiqueta: etiquetaMes(mes), ingresos, salidas, neto, presupuesto, proyectado,
+      mes, etiqueta: etiquetaMes(mes), ingresos, salidas, neto, presupuesto,
       variacion: presupuesto === null ? null : neto - presupuesto,
     })
   }

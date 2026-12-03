@@ -6,7 +6,7 @@ import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses } from '../../dato
 import { Mensaje } from '../../ui/Tarjeta'
 import { Bloque, EsqueletoGrafico } from '../../ui/Esqueleto'
 import { leyendaArriba } from '../../ui/graficos'
-import { SelectorMes, SelectorRangoMeses, Segmentado, atajosDeRango } from '../../ui/SelectorMes'
+import { SelectorMes, SelectorRangoMeses, atajosDeRango } from '../../ui/SelectorMes'
 import { mesesDisponibles } from '../../indicadores/evolucionArriendos/datos'
 import { META_OCUPACION, formatoComparacion, formatoDesglose, formatoNumero, formatoPct, formatoVariacion, laminaOcupacion, opcionesPorDefecto, type LaminaOcupacion, type Opciones } from './datos'
 import { COLOR_META, COLOR_NEGATIVO, COLOR_POSITIVO, COLOR_PRESUPUESTO, MESES_POR_LAMINA_DESGLOSE, TABLA } from './pptx'
@@ -14,7 +14,6 @@ import { ubicarEtiquetas } from '../etiquetas'
 import { etiquetasOcupacion } from './etiquetas'
 
 const PRESUPUESTO = '#' + COLOR_PRESUPUESTO
-const sombra = (m: { proyectado: boolean }) => (m.proyectado ? { background: '#' + TABLA.proyectado } : undefined)
 const META = '#' + COLOR_META
 
 // Mes del reporte contra su presupuesto y el mismo mes del año anterior; vacío si no aplica.
@@ -100,7 +99,7 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
   const opciones: Opciones | null = base && { ...base, ...elegidas }
   const lamina = useMemo(() => (filas && opciones ? laminaOcupacion(filas, opciones) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filas, opciones?.mesReporte, opciones?.mesesTabla, opciones?.desde, opciones?.hasta])
+    [filas, opciones?.mesReporte, opciones?.desde, opciones?.hasta])
   useEffect(() => onLamina(lamina), [lamina, onLamina])
 
   // Esqueleto con la forma de la lámina: controles, título, tabla y gráfico.
@@ -147,7 +146,6 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
         <SelectorMes etiqueta="Mes del reporte" valor={opciones.mesReporte} min={meses[0]} max={meses.at(-1)!}
           atajos={[{ nombre: 'Último mes con datos', mes: base!.mesReporte }, { nombre: 'Mes pasado', mes: sumarMeses(mesActual(), -1) }, { nombre: 'Este mes', mes: mesActual() }]}
           onChange={(mesReporte) => setElegidas((o) => ({ ...o, mesReporte }))} />
-        <Segmentado etiqueta="Meses reales en la tabla" valor={opciones.mesesTabla} opciones={[1, 3, 6, 12]} onChange={(mesesTabla) => setElegidas((o) => ({ ...o, mesesTabla }))} />
         <SelectorRangoMeses etiqueta="Período del gráfico" desde={opciones.desde} hasta={opciones.hasta} min={meses[0]}
           atajos={atajosDeRango(opciones.mesReporte, meses[0], meses.at(-1)!)} onChange={(desde, hasta) => setElegidas((o) => ({ ...o, desde, hasta }))} />
       </div>
@@ -163,7 +161,7 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
 
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {/* Mismo formato de la lámina: encabezado pizarra, total (Neto) en pizarra claro con letra blanca,
-              presupuesto en gris cursiva, cifras a la derecha y meses proyectados con la columna sombreada. */}
+              presupuesto en gris cursiva, cifras a la derecha y solo meses reales. */}
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-white" style={{ background: '#' + TABLA.encabezado }}>
@@ -172,14 +170,14 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
               </tr>
             </thead>
             <tbody className="[&_td]:border-b [&_td]:border-[#d9d9d9] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-right [&_th]:border-b [&_th]:border-[#d9d9d9] [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-normal [&_th]:whitespace-nowrap">
-              <tr><th>Ingresos</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.ingresos)}</td>)}</tr>
-              <tr><th>Salidas</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.salidas)}</td>)}</tr>
+              <tr><th>Ingresos</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.ingresos)}</td>)}</tr>
+              <tr><th>Salidas</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.salidas)}</td>)}</tr>
               <tr className="font-bold text-white" style={{ background: '#' + TABLA.total }}><th className="!font-bold">Neto</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.neto)}</td>)}</tr>
-              <tr className="italic" style={{ color: '#' + TABLA.presupuesto }}><th>Presupuesto (neto)</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.presupuesto)}</td>)}</tr>
+              <tr className="italic" style={{ color: '#' + TABLA.presupuesto }}><th>Presupuesto (neto)</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.presupuesto)}</td>)}</tr>
               <tr>
                 <th className="!font-bold">Var. neto vs. ppto. (un.)</th>
                 {lamina.tabla.map((m) => (
-                  <td key={m.mes} className="font-bold" style={{ ...sombra(m), color: m.variacion === null ? undefined : '#' + (m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO) }}>
+                  <td key={m.mes} className="font-bold" style={{ color: m.variacion === null ? undefined : '#' + (m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO) }}>
                     {formatoVariacion(m.variacion)}
                   </td>
                 ))}
@@ -210,7 +208,7 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
         </div>
         <Comparacion lamina={lamina} />
         </div>
-        <p className="mt-2 text-[11px] text-gris">Fuente: hoja Evolución. Ocupación = arriendos acumulados / {lamina.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas. Columnas sombreadas: proyección (forecast).</p>
+        <p className="mt-2 text-[11px] text-gris">Fuente: hoja Evolución. Ocupación = arriendos acumulados / {lamina.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas.</p>
       </article>
     </div>
   )

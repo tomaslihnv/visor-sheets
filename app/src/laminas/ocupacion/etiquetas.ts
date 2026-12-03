@@ -2,9 +2,11 @@
 import type { Etiqueta } from '../etiquetas'
 import { formatoPct, type LaminaOcupacion } from './datos'
 
-export function etiquetasOcupacion(l: LaminaOcupacion, colores: { texto: string; presupuesto: string }) {
+// `soloClave`: solo el mes del reporte, su presupuesto y el final del forecast (la lámina de PowerPoint: con
+// todos los meses rotulados, el gráfico se ensucia). La web rotula además los meses anteriores que quepan.
+export function etiquetasOcupacion(l: LaminaOcupacion, colores: { texto: string; presupuesto: string }, soloClave = false) {
   const iReporte = l.puntos.findIndex((p) => p.mes === l.mesReporte)
-  const iUltimo = l.puntos.length - 1
+  const iUltimo = l.puntos.map((p) => p.forecast != null).lastIndexOf(true) // el período puede pasar el final de la hoja
   const etiquetas: Etiqueta[] = []
   const puntos: { i: number; v: number }[] = []
 
@@ -12,6 +14,7 @@ export function etiquetasOcupacion(l: LaminaOcupacion, colores: { texto: string;
     if (p.real === null) return
     puntos.push({ i, v: p.real })
     // La del mes del reporte siempre; las anteriores si caben.
+    if (soloClave && i !== iReporte) return
     etiquetas.push({ id: `real-${i}`, i, v: p.real, texto: formatoPct(p.real), color: colores.texto, prioridad: i === iReporte ? 0 : 2 })
   })
   const ppto = l.puntos[iReporte]?.presupuesto

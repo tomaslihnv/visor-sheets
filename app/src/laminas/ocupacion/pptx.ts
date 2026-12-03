@@ -12,7 +12,7 @@ export const COLOR_META = '1F2A44' // azul marino
 export const COLOR_POSITIVO = '1A8F55'
 export const COLOR_NEGATIVO = 'B42318'
 // Tabla con el formato de las láminas del equipo: encabezado pizarra, totales en pizarra claro con letra blanca,
-// presupuesto en gris y meses proyectados con la columna sombreada.
+// presupuesto en gris. Desglose: meses proyectados con la columna sombreada.
 export const TABLA = { encabezado: '44546A', total: '8497B0', presupuesto: '7F7F7F', proyectado: 'EDEDED', borde: 'D9D9D9' }
 
 // Área del gráfico y del trazado fijas: las etiquetas se ubican a mano (ubicarEtiquetas) para que nunca se tapen,
@@ -30,32 +30,31 @@ export function agregarLaminaOcupacion(pptx: PptxGenJS, edificio: Edificio, l: L
   const color = hex(edificio.color.linea)
   const colorTexto = hex(edificio.color.base)
 
-  // Tabla: una columna por mes, el mes del reporte al final. Cifras a la derecha; los meses proyectados
-  // (forecast) con la columna sombreada.
-  const fondo = (m: { proyectado: boolean }) => (m.proyectado ? { fill: { color: TABLA.proyectado } } : {})
+  // Tabla: una columna por mes, el mes del reporte al final. Cifras a la derecha.
+  // solo meses reales, hasta el mes del reporte.
   const cab = (t: string, align: 'left' | 'right' = 'right'): PptxGenJS.TableCell => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: TABLA.encabezado }, align } })
   const titulo = (t: string, opc: PptxGenJS.TableCellProps = {}): PptxGenJS.TableCell => ({ text: t, options: { align: 'left', ...opc } })
   const total = { bold: true, color: 'FFFFFF', fill: { color: TABLA.total } }
   const ppto = { italic: true, color: TABLA.presupuesto }
   const filas: PptxGenJS.TableRow[] = [
     [cab('', 'left'), ...l.tabla.map((m) => cab(m.etiqueta))],
-    [titulo('Ingresos'), ...l.tabla.map((m) => ({ text: formatoNumero(m.ingresos), options: fondo(m) }))],
-    [titulo('Salidas'), ...l.tabla.map((m) => ({ text: formatoNumero(m.salidas), options: fondo(m) }))],
+    [titulo('Ingresos'), ...l.tabla.map((m) => ({ text: formatoNumero(m.ingresos) }))],
+    [titulo('Salidas'), ...l.tabla.map((m) => ({ text: formatoNumero(m.salidas) }))],
     [titulo('Neto', total), ...l.tabla.map((m) => ({ text: formatoNumero(m.neto), options: total }))],
-    [titulo('Presupuesto (neto)', ppto), ...l.tabla.map((m) => ({ text: formatoNumero(m.presupuesto), options: { ...ppto, ...fondo(m) } }))],
+    [titulo('Presupuesto (neto)', ppto), ...l.tabla.map((m) => ({ text: formatoNumero(m.presupuesto), options: ppto }))],
     [
       titulo('Var. neto vs. ppto. (un.)', { bold: true }),
       ...l.tabla.map((m): PptxGenJS.TableCell => ({
         text: formatoVariacion(m.variacion),
-        options: { bold: true, color: m.variacion === null ? GRIS : m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO, ...fondo(m) },
+        options: { bold: true, color: m.variacion === null ? GRIS : m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO },
       })),
     ],
   ]
-  const anchoEtiqueta = 2.4
-  const anchoMes = (ANCHO_UTIL - anchoEtiqueta) / Math.max(1, l.tabla.length) // la tabla ocupa todo el ancho
+  const anchoEtiqueta = l.tabla.length > 12 ? 1.9 : 2.4
+  const anchoMes = Math.min(1.2, (ANCHO_UTIL - anchoEtiqueta) / Math.max(1, l.tabla.length)) // con pocos meses no se estira
   s.addTable(filas, {
     x: MARGEN, y: 1.3, w: anchoEtiqueta + anchoMes * l.tabla.length, colW: [anchoEtiqueta, ...l.tabla.map(() => anchoMes)], rowH: 0.3,
-    fontFace: FUENTE, fontSize: 11, color: OSCURO, valign: 'middle', align: 'right', border: { type: 'solid', color: TABLA.borde, pt: 0.5 },
+    fontFace: FUENTE, fontSize: l.tabla.length > 12 ? 9 : 11, color: OSCURO, valign: 'middle', align: 'right', margin: [0, 0.06, 0, 0.06], border: { type: 'solid', color: TABLA.borde, pt: 0.5 },
   })
 
   // Gráfico: cuatro series, cada una con su propio estilo (gráfico combinado de líneas).
@@ -70,7 +69,7 @@ export function agregarLaminaOcupacion(pptx: PptxGenJS, edificio: Edificio, l: L
       {
         type: pptx.ChartType.line, data: serie('Ocupación real', l.puntos.map((p) => p.real)),
         options: {
-          lineSize: 2.5, lineDataSymbol: 'circle', lineDataSymbolSize: 6, chartColors: [color],
+          lineSize: 2.25, lineDataSymbol: 'circle', lineDataSymbolSize: 4, chartColors: [color],
         },
       },
     ],
@@ -90,7 +89,7 @@ export function agregarLaminaOcupacion(pptx: PptxGenJS, edificio: Edificio, l: L
   const ancho = GRAFICO.w * TRAZADO.w
   const alto = GRAFICO.h * TRAZADO.h
   const origen = { x: GRAFICO.x + GRAFICO.w * TRAZADO.x, y: GRAFICO.y + GRAFICO.h * TRAZADO.y }
-  const { etiquetas: lista, puntos } = etiquetasOcupacion(l, { texto: '#' + colorTexto, presupuesto: '#' + GRIS })
+  const { etiquetas: lista, puntos } = etiquetasOcupacion(l, { texto: '#' + colorTexto, presupuesto: '#' + GRIS }, true)
   const ubicadas = ubicarEtiquetas(lista, puntos, { meses: l.puntos.length, ancho, alto, max: 100 },
     { anchoTexto: (t) => 0.075 * t.length + 0.08, alto: 0.19, separacion: 0.07 })
   for (const e of ubicadas) {
@@ -128,7 +127,7 @@ export function agregarLaminaOcupacion(pptx: PptxGenJS, edificio: Edificio, l: L
     },
   )
 
-  pie(s, `Fuente: hoja Evolución. Ocupación = arriendos acumulados / ${l.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas. Columnas sombreadas: proyección (forecast).`, n)
+  pie(s, `Fuente: hoja Evolución. Ocupación = arriendos acumulados / ${l.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas.`, n)
 }
 
 // Meses por lámina del desglose: con más, las cifras no caben. Un período largo se reparte en varias láminas.
