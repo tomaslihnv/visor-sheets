@@ -48,9 +48,9 @@ function Comparacion({ lamina }: { lamina: LaminaOcupacion }) {
   )
 }
 
-// Lámina siguiente: la hoja Evolución completa en el período elegido arriba (en la de ocupación).
+// Lámina siguiente: la hoja Evolución completa con todo el histórico (el período elegido arriba es solo para la de ocupación).
 export function LaminaDesgloseVista({ edificio, lamina }: { edificio: Edificio; lamina: LaminaOcupacion | null }) {
-  if (!lamina) return <Mensaje>Se arma con el período de la lámina de ocupación.</Mensaje>
+  if (!lamina) return <Mensaje>Se arma con la hoja Evolución.</Mensaje>
   const { meses, filas } = lamina.desglose
   const estilo = { normal: undefined, presupuesto: { color: '#' + TABLA.presupuesto, fontStyle: 'italic' }, total: { background: '#' + TABLA.total, color: '#fff', fontWeight: 700 } }
   return (

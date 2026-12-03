@@ -16,7 +16,7 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
   const alOcupacion = useCallback((ocupacion: LaminaOcupacion | null) => setLaminas((l) => ({ ...l, ocupacion })), [])
   const alSalidas = useCallback((salidas: LaminaSalidas | null) => setLaminas((l) => ({ ...l, salidas })), [])
   const alStacking = useCallback((stacking: LaminaStacking | null) => setLaminas((l) => ({ ...l, stacking })), [])
-  // La de ocupación trae su desglose (una lámina más, o varias si el período es muy largo).
+  // La de ocupación trae su desglose (una lámina más, o varias si el histórico es largo).
   const cuantas = 2 * Number(!!laminas.ocupacion) + Number(!!laminas.salidas) + Number(!!laminas.stacking)
 
   async function exportar() {
@@ -46,7 +46,7 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
         <LaminaOcupacionVista edificio={edificio} onLamina={alOcupacion} />
       </section>
       <section className="space-y-3">
-        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 2 · Evolución de arriendos (período del gráfico de la lámina 1)</p>
+        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 2 · Evolución de arriendos (histórico completo)</p>
         <LaminaDesgloseVista edificio={edificio} lamina={laminas.ocupacion} />
       </section>
       <section className="space-y-3">

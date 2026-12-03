@@ -133,8 +133,8 @@ export function agregarLaminaOcupacion(pptx: PptxGenJS, edificio: Edificio, l: L
 // Meses por lámina del desglose: con más, las cifras no caben. Un período largo se reparte en varias láminas.
 export const MESES_POR_LAMINA_DESGLOSE = 18
 
-// Lámina siguiente a la de ocupación: la hoja Evolución completa en el período del gráfico. Devuelve cuántas
-// láminas agregó (más de una si el período es largo).
+// Lámina siguiente a la de ocupación: la hoja Evolución completa con todo el histórico. Devuelve cuántas
+// láminas agregó (más de una si el histórico es largo).
 export function agregarLaminasDesglose(pptx: PptxGenJS, edificio: Edificio, l: LaminaOcupacion, n: number): number {
   const { meses, filas } = l.desglose
   const partes = Math.max(1, Math.ceil(meses.length / MESES_POR_LAMINA_DESGLOSE))

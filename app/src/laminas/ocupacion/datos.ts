@@ -207,9 +207,9 @@ export function laminaOcupacion(filas: Fila[], o: Opciones): LaminaOcupacion {
     ['Arriendos acumulados (un.)', 'un', 'un'], ['Ocupación', 'pct', 'pct'],
   ] as const).map(([nombre, k, tipo]) => ({ nombre, tipo, mes: actual?.[k] ?? null, presupuesto: ppto?.[k] ?? null, anterior: anterior?.[k] ?? null }))
 
-  // Desglose: la hoja tal cual en el período del gráfico (los meses fuera de la hoja no aparecen).
+  // Desglose: la hoja completa, todo el histórico (el período elegido es solo para la lámina 1).
   const h = filas.length ? Object.keys(filas[0]) : []
-  const mesesDesglose = mesesEntre(o).filter((m) => mapa.has(m))
+  const mesesDesglose = [...mapa.keys()].sort()
   let separar = false
   const filasDesglose: FilaDesglose[] = []
   for (const def of FILAS_DESGLOSE) {

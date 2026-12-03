@@ -75,15 +75,17 @@ describe('comparación: mes del reporte vs. presupuesto y año anterior', () => 
   })
 })
 
-describe('desglose: la hoja Evolución en el período del gráfico', () => {
+describe('desglose: la hoja Evolución completa, sin importar el período del gráfico', () => {
   const filas = leer('irr_evolucion.csv')
   const l = laminaOcupacion(filas, { mesReporte: '2025-09', desde: '2025-01', hasta: '2025-12' })
 
-  it('un mes por columna, con los proyectados marcados, y todas las filas de la hoja', () => {
-    expect(l.desglose.meses.map((m) => m.mes)).toEqual(Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}`))
-    expect(l.desglose.meses.filter((m) => m.proyectado).map((m) => m.mes)).toEqual(['2025-10', '2025-11', '2025-12'])
+  it('un mes por columna (dic-23 a dic-26), con los proyectados marcados, y todas las filas de la hoja', () => {
+    const meses = l.desglose.meses.map((m) => m.mes)
+    expect(meses).toHaveLength(37)
+    expect([meses[0], meses.at(-1)]).toEqual(['2023-12', '2026-12'])
+    expect(l.desglose.meses.filter((m) => m.proyectado)[0].mes).toBe('2025-10')
     expect(l.desglose.filas).toHaveLength(19) // las 19 filas de la hoja
-    expect(l.desglose.filas.every((f) => f.valores.length === 12)).toBe(true)
+    expect(l.desglose.filas.every((f) => f.valores.length === 37)).toBe(true)
   })
 
   it('valores tal cual la hoja; un vacío se muestra como "-"', () => {
@@ -98,14 +100,14 @@ describe('desglose: la hoja Evolución en el período del gráfico', () => {
   })
 })
 
-it('arma la lámina de PowerPoint, con el desglose repartido en láminas de 18 meses', async () => {
+it('arma la lámina de PowerPoint, con el desglose (todo el histórico) repartido en láminas de 18 meses', async () => {
   const filas = leer('tm_evolucion.csv')
-  const l = laminaOcupacion(filas, { ...opcionesPorDefecto(filas, hoy)!, desde: '2026-10', hasta: '2029-03' }) // 30 meses
+  const l = laminaOcupacion(filas, { ...opcionesPorDefecto(filas, hoy)!, desde: '2026-10', hasta: '2027-03' }) // el desglose igual trae los 37 meses de la hoja
   const pptx = new PptxGenJS()
   pptx.layout = 'LAYOUT_WIDE'
   const edificio = { nombre: 'INSITU Tomás Moro', color: { linea: '#c9ac80', base: '#956e37' } } as unknown as Edificio
   agregarLaminaOcupacion(pptx, edificio, l, 1)
-  expect(agregarLaminasDesglose(pptx, edificio, l, 2)).toBe(2)
+  expect(agregarLaminasDesglose(pptx, edificio, l, 2)).toBe(3)
   const archivo = (await pptx.write({ outputType: 'nodebuffer' })) as Buffer
   expect(archivo.length).toBeGreaterThan(10_000)
   if (process.env.SALIDA_LAMINAS) writeFileSync(`${process.env.SALIDA_LAMINAS}/ocupacion.pptx`, archivo)
