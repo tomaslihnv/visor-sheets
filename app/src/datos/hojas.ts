@@ -25,7 +25,9 @@ export function leerContratos(csv: string): Fila[] {
 
 // Apps Script que entrega las pestañas de los Rent Roll automáticos a usuarios con sesión (apps-script/Codigo.gs).
 // Las planillas ya no se publican en la web: el script las lee como la cuenta que lo publicó.
-export const URL_HOJAS = ''
+// Implementación "Visor: hojas de Rent Roll" (clasp create-deployment). Un clasp push no la cambia: para publicar
+// código nuevo, clasp update-deployment con este id (mantiene la URL).
+export const URL_HOJAS = 'https://script.google.com/macros/s/AKfycbzyWaXeoSrPFvf8tBN_3AI4a3l9e-Q2NeTr-kPhDMpP2FWtNPFzzMrxXMyMPBNuxog/exec'
 
 const leerCsv = (csv: string) => Papa.parse<Fila>(csv.trim(), { header: true, skipEmptyLines: true }).data
 
