@@ -41,7 +41,7 @@ function doPost(e) {
     const hojaCalc = SpreadsheetApp.openById(id).getSheetByName(pestana)
     if (!hojaCalc) return responder({ error: `La planilla no tiene la pestaña "${pestana}".` })
     // Valores tal como se ven (formato chileno), igual que el CSV de "Publicar en la web" que leía el visor.
-    return responder({ filas: hojaCalc.getDataRange().getDisplayValues() })
+    return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getDisplayValues()) })
   } catch (err) {
     return responder({ error: 'Error al leer la planilla: ' + (err && err.message ? err.message : err) })
   }
@@ -67,6 +67,13 @@ function correoDelToken(token) {
   if (!usuario || !usuario.email || !usuario.emailVerified) return null
   cache.put(clave, usuario.email.toLowerCase(), 600)
   return usuario.email.toLowerCase()
+}
+
+// Las pestañas de contratos traen ~1.200 filas de plantilla vacías con formato: no viajan al navegador.
+function sinFilasVaciasAlFinal(filas) {
+  let n = filas.length
+  while (n > 0 && filas[n - 1].every((c) => c === '')) n--
+  return filas.slice(0, n)
 }
 
 function responder(obj) {
