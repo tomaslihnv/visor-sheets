@@ -6,7 +6,7 @@ import type { InfoColumna } from '../dominio/encabezados'
 import { bodegaVisible, estacVisible, unidadVisible, type Filtros } from '../dominio/filtros'
 import { NOMBRE_ORIENTACION } from '../dominio/metricas'
 import { fichaBodega, fichaEstacionamiento, fichaUnidad } from './fichas'
-import { urlDrive, type CarpetasDrive } from '../drive'
+import { enlaceDrive, type CarpetasDrive } from '../drive'
 import { ANCHO, ANCHO_ETIQUETA, ALTO, Celda, Hueco, SEPARACION, anchoTramo, margenDivisoria, type EventosFicha } from './Celda'
 import { Bloque } from '../ui/Esqueleto'
 
@@ -101,12 +101,11 @@ function Cabecera({ maxCol, columnas, divisorias }: Pick<Props, 'columnas' | 'di
 
 export function Grilla(p: Props) {
   const { layout, unidades, filtros, eventos, conTipologia, drive } = p
-  const enlace = (mapa: Record<string, string> | undefined, n: string) => { const id = mapa?.[n] ?? mapa?.[String(parseInt(n))]; return id ? urlDrive(id) : undefined }
   const celdaEstac = (e: Estacionamiento) => (
-    <Celda key={'e' + e.n} n={e.n} categoria={e.categoria} visible={estacVisible(e, filtros)} detalle={conTipologia && e.tandem ? 'T' : undefined} ficha={fichaEstacionamiento(e)} eventos={eventos} enlace={enlace(drive?.estac, e.n)} />
+    <Celda key={'e' + e.n} n={e.n} categoria={e.categoria} visible={estacVisible(e, filtros)} detalle={conTipologia && e.tandem ? 'T' : undefined} ficha={fichaEstacionamiento(e)} eventos={eventos} enlace={enlaceDrive(drive?.estac, e.n)} />
   )
   const celdaBodega = (b: Bodega) => (
-    <Celda key={'b' + b.n} n={b.n} categoria={b.categoria} visible={bodegaVisible(b, filtros)} ficha={fichaBodega(b)} eventos={eventos} enlace={enlace(drive?.bod, b.n)} />
+    <Celda key={'b' + b.n} n={b.n} categoria={b.categoria} visible={bodegaVisible(b, filtros)} ficha={fichaBodega(b)} eventos={eventos} enlace={enlaceDrive(drive?.bod, b.n)} />
   )
 
   // Un grupo de estacionamientos en filas de POR_FILA; las bodegas del piso se reparten a la derecha.
@@ -143,7 +142,7 @@ export function Grilla(p: Props) {
                 if (!n) return <Hueco key={i} divisoria={div} />
                 if (p.cargando.unidades) return <Bloque key={n} className="shrink-0 rounded-[5px]" style={{ width: ANCHO, height: ALTO, ...margenDivisoria(div) }} />
                 const u = unidades.get(n)
-                return <Celda key={n} n={n} categoria={u?.categoria ?? 'default'} visible={unidadVisible(u, filtros)} detalle={conTipologia ? u?.tipo : undefined} ficha={fichaUnidad(n, u)} eventos={eventos} divisoria={div} enlace={enlace(drive?.depto, n)} />
+                return <Celda key={n} n={n} categoria={u?.categoria ?? 'default'} visible={unidadVisible(u, filtros)} detalle={conTipologia ? u?.tipo : undefined} ficha={fichaUnidad(n, u)} eventos={eventos} divisoria={div} enlace={enlaceDrive(drive?.depto, n)} />
               })}
               {bodegas.length > 0 && <><Separador />{bodegas.map(celdaBodega)}</>}
             </Fila>

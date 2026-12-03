@@ -6,7 +6,15 @@ import { EDIFICIOS } from '../src/edificios'
 import { construirUnidades } from '../src/dominio/unidades'
 import { construirBodegas, construirEstacionamientos } from '../src/dominio/subterraneo'
 import { generarStackingPdf } from '../src/stacking/pdf'
-import { DRIVE, leerCarpetas } from '../src/drive'
+import { DRIVE, enlaceDrive, leerCarpetas, urlDrive } from '../src/drive'
+
+describe('link a la carpeta de Drive', () => {
+  const { bod, depto } = leerCarpetas('tipo,numero,folder_id\nbod,1,id-1\nbod,3-A,id-3A\nbod,5,id-5\ndepto,106B,id-106B')
+  it('"1-A" no cae en la bodega 1', () => expect(enlaceDrive(bod, '1-A')).toBeUndefined())
+  it('"3-A" usa su propia carpeta', () => expect(enlaceDrive(bod, '3-A')).toBe(urlDrive('id-3A')))
+  it('"05" usa la de la 5', () => expect(enlaceDrive(bod, '05')).toBe(urlDrive('id-5')))
+  it('"106 B" del Rent Roll encuentra "106B"', () => expect(enlaceDrive(depto, ' 106 B ')).toBe(urlDrive('id-106B')))
+})
 
 // En la app las carga el plano desde el sitio publicado; aquí, desde los mismos CSV del repo.
 for (const id of ['irr', 'ech', 'tm']) DRIVE[id] = leerCarpetas(readFileSync(new URL(`../../data/drive-folders-${id}.csv`, import.meta.url), 'utf8'))
