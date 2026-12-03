@@ -8,6 +8,14 @@ export interface CarpetasDrive { depto: Record<string, string>; estac: Record<st
 
 export const urlDrive = (id: string) => `https://drive.google.com/drive/folders/${id}`
 
+// Link a la carpeta de una unidad. Nombre exacto, sin espacios ("106 B" → "106B"); "05" → "5" solo si son puros
+// dígitos: "1-A" es otra bodega que la 1, y abrir la de la 1 mostraría contratos de otro arrendatario.
+export function enlaceDrive(mapa: Record<string, string> | undefined, n: string): string | undefined {
+  const k = n.replace(/\s+/g, '')
+  const id = mapa?.[k] ?? (/^\d+$/.test(k) ? mapa?.[String(parseInt(k, 10))] : undefined)
+  return id ? urlDrive(id) : undefined
+}
+
 // En desarrollo la carpeta data/ queda fuera del servidor de Vite: se usa la publicada.
 const BASE = import.meta.env.DEV ? 'https://tomaslihnv.github.io/visor-sheets/' : './'
 

@@ -9,7 +9,7 @@ import { cambiosDeOrientacion, infoColumnas } from '../dominio/encabezados'
 import { NOMBRE_ORIENTACION, metricasDeptos, metricasSimple } from '../dominio/metricas'
 import { bodegasPorPiso, pisosSubterraneo, type Bodega, type Estacionamiento } from '../dominio/subterraneo'
 import type { Unidad } from '../dominio/unidades'
-import { DRIVE, urlDrive } from '../drive'
+import { DRIVE, enlaceDrive } from '../drive'
 
 type RGB = [number, number, number]
 const rgb = (hex: string): RGB => { const h = hex.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)] }
@@ -37,7 +37,6 @@ export function generarStackingPdf({ edificio, unidades, estac, bodegas, conLink
   const pageH = doc.internal.pageSize.getHeight() // 297
   const margen = 10, altoCabecera = 25, altoLeyenda = 14, anchoPanel = 48, sepPanel = 5, anchoEtiqueta = 11, gap = 0.5, altoOrient = 6
   const drive = conLinks ? DRIVE[edificio.id] : undefined
-  const enlace = (mapa: Record<string, string> | undefined, n: string) => { const id = mapa?.[n] ?? mapa?.[String(parseInt(n))]; return id ? urlDrive(id) : null }
   const fecha = new Date().toLocaleDateString('es-CL', { day: '2-digit', month: 'long', year: 'numeric' })
 
   const cabecera = (titulo: string) => {
@@ -149,10 +148,10 @@ export function generarStackingPdf({ edificio, unidades, estac, bodegas, conLink
     doc.text(`P${piso.p}`, stackX + anchoEtiqueta - 1, y + h / 2 + tamEtiqueta * 0.18, { align: 'right' })
     for (const c of piso.celdas) {
       const u = unidades.get(c.n)
-      celda(x0 + xCol[c.c], y, w, h, u?.categoria ?? 'default', c.n, u?.tipo ?? '', tamNum, enlace(drive?.depto, c.n))
+      celda(x0 + xCol[c.c], y, w, h, u?.categoria ?? 'default', c.n, u?.tipo ?? '', tamNum, enlaceDrive(drive?.depto, c.n) ?? null)
     }
     // Bodegas del piso, a la derecha.
-    ;(bodArriba.get(piso.p) ?? []).forEach((bo, j) => celda(x0 + anchoGrilla + 7 + j * (w + gap), y, w, h, bo.categoria, bo.n, '', tamNum, enlace(drive?.bod, bo.n)))
+    ;(bodArriba.get(piso.p) ?? []).forEach((bo, j) => celda(x0 + anchoGrilla + 7 + j * (w + gap), y, w, h, bo.categoria, bo.n, '', tamNum, enlaceDrive(drive?.bod, bo.n) ?? null))
   })
   if (maxBod) {
     const sx = x0 + anchoGrilla + 3.5
@@ -182,11 +181,11 @@ export function generarStackingPdf({ edificio, unidades, estac, bodegas, conLink
         if (y + sh + sg > pageH - margen - altoLeyenda) { doc.addPage(); y = margen + 4 }
         doc.setFont('helvetica', 'bold'); doc.setFontSize(5); doc.setTextColor(...GRIS_SUAVE)
         doc.text(k === 0 ? etiquetaPrimera : '', margen + etiqueta - 1, y + sh / 2 + 1, { align: 'right' })
-        lista.slice(k * porFila, (k + 1) * porFila).forEach((e, j) => celda(sx + j * (sw + sg), y, sw, sh, e.categoria, e.n, '', 5, enlace(drive?.estac, e.n)))
+        lista.slice(k * porFila, (k + 1) * porFila).forEach((e, j) => celda(sx + j * (sw + sg), y, sw, sh, e.categoria, e.n, '', 5, enlaceDrive(drive?.estac, e.n) ?? null))
         const bodFila = bods.slice(k * porFilaBod, (k + 1) * porFilaBod)
         if (bodFila.length) {
           doc.setDrawColor(...GRIS_SUAVE); doc.setLineWidth(0.3); doc.line(sepX, y, sepX, y + sh)
-          bodFila.forEach((bo, j) => celda(sepX + 3 + j * (sw + sg), y, sw, sh, bo.categoria, bo.n, '', 5, enlace(drive?.bod, bo.n)))
+          bodFila.forEach((bo, j) => celda(sepX + 3 + j * (sw + sg), y, sw, sh, bo.categoria, bo.n, '', 5, enlaceDrive(drive?.bod, bo.n) ?? null))
         }
         y += sh + sg
       }
