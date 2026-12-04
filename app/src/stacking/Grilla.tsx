@@ -111,7 +111,8 @@ export function Grilla(p: Props) {
   // Un grupo de estacionamientos en filas de POR_FILA; las bodegas del piso se reparten a la derecha.
   function grupo(clave: string, lista: Estacionamiento[], bodegas: Bodega[], etiqueta: string, tono?: string) {
     if (!lista.length && !bodegas.length) return null
-    const ancho = Math.min(POR_FILA, lista.length)
+    // Mismo ancho en todos los pisos subterráneos: así las bodegas quedan alineadas aunque un piso tenga menos estacionamientos.
+    const ancho = Math.min(POR_FILA, Math.max(...p.subterraneo.flatMap((s) => [s.autos.length, s.motos.length, s.inhab.length])))
     const filas = Math.max(1, Math.ceil(lista.length / POR_FILA))
     const bodPorFila = Math.ceil(bodegas.length / filas)
     return Array.from({ length: filas }, (_, i) => (
