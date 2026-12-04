@@ -80,13 +80,15 @@ function responder(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON)
 }
 
-// Para probar desde el editor (Ejecutar → probarLectura): lee una pestaña sin pasar por el token.
+// Para probar desde el editor (Ejecutar → probarLectura): lee cada pestaña como doPost, sin token, y mide cuánto tarda.
 function probarLectura() {
   for (const [ed, id] of Object.entries(PLANILLAS)) {
     const libro = SpreadsheetApp.openById(id)
     for (const [hoja, pestana] of Object.entries(PESTANAS)) {
       const h = libro.getSheetByName(pestana)
-      console.log(`${ed} · ${hoja} (${pestana}): ${h ? h.getLastRow() + ' filas' : 'NO EXISTE'}`)
+      const t = Date.now()
+      const n = h ? sinFilasVaciasAlFinal(h.getDataRange().getDisplayValues()).length : 0 // lo mismo que doPost
+      console.log(`${ed} · ${hoja} (${pestana}): ${h ? n + ' filas en ' + (Date.now() - t) + ' ms' : 'NO EXISTE'}`)
     }
   }
 }

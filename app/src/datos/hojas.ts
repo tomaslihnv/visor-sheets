@@ -36,7 +36,9 @@ export function cargarHoja(edificio: string, hoja: Hoja, leer: (csv: string) => 
   if (!cache.has(clave)) {
     const p = tokenSesion()
       // text/plain: el navegador no pide permiso CORS previo, que Apps Script no sabe responder.
-      .then((token) => fetch(URL_HOJAS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token, edificio, hoja }) }))
+      .then((token) => fetch(URL_HOJAS, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token, edificio, hoja }),
+        signal: AbortSignal.timeout(60_000) })) // sin esto, una planilla que no responde deja la vista cargando para siempre
+      .catch((e: Error) => { throw e.name === 'TimeoutError' ? new Error(`La planilla no respondió en 60 s (pestaña ${hoja}). Recarga para reintentar.`) : e })
       .then((r) => {
         if (!r.ok) throw new Error(`El servidor de hojas respondió ${r.status}`)
         return r.json() as Promise<{ filas?: string[][]; error?: string }>
