@@ -6,3 +6,6 @@ node_modules/
 !package-lock.json
 !app/tsconfig.json
 __pycache__/
+!apps-script/appsscript.json
+!apps-script/.clasp.json
+*.tsbuildinfo
