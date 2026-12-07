@@ -3,7 +3,7 @@ import type { Edificio } from '../edificios'
 import type { Laminas } from './exportar'
 import type { LaminaOcupacion } from './ocupacion/datos'
 import type { LaminaSalidas } from './salidas/datos'
-import { LaminaOcupacionVista } from './ocupacion/Vista'
+import { LaminaDesgloseVista, LaminaOcupacionVista } from './ocupacion/Vista'
 import { LaminaSalidasVista } from './salidas/Vista'
 import type { LaminaStacking } from './stacking/datos'
 import { LaminaStackingVista } from './stacking/Vista'
@@ -16,7 +16,8 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
   const alOcupacion = useCallback((ocupacion: LaminaOcupacion | null) => setLaminas((l) => ({ ...l, ocupacion })), [])
   const alSalidas = useCallback((salidas: LaminaSalidas | null) => setLaminas((l) => ({ ...l, salidas })), [])
   const alStacking = useCallback((stacking: LaminaStacking | null) => setLaminas((l) => ({ ...l, stacking })), [])
-  const cuantas = Number(!!laminas.ocupacion) + Number(!!laminas.salidas) + Number(!!laminas.stacking)
+  // La de ocupación trae su desglose (una lámina más, o varias si el histórico es largo).
+  const cuantas = 2 * Number(!!laminas.ocupacion) + Number(!!laminas.salidas) + Number(!!laminas.stacking)
 
   async function exportar() {
     setExportando(true)
@@ -45,11 +46,15 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
         <LaminaOcupacionVista edificio={edificio} onLamina={alOcupacion} />
       </section>
       <section className="space-y-3">
-        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 2 · Análisis de salidas</p>
+        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 2 · Evolución de arriendos (histórico completo)</p>
+        <LaminaDesgloseVista edificio={edificio} lamina={laminas.ocupacion} />
+      </section>
+      <section className="space-y-3">
+        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 3 · Análisis de salidas</p>
         <LaminaSalidasVista edificio={edificio} onLamina={alSalidas} />
       </section>
       <section className="space-y-3">
-        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 3 · Stacking plan</p>
+        <p className="text-[11px] font-bold tracking-widest text-gris-claro uppercase">Lámina 4 · Stacking plan</p>
         <LaminaStackingVista edificio={edificio} onLamina={alStacking} />
       </section>
     </div>

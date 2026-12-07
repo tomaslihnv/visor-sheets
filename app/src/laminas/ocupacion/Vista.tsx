@@ -2,20 +2,91 @@ import { useEffect, useMemo, useState } from 'react'
 import { Customized, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../../edificios'
 import { useHoja } from '../../datos/hojas'
-import { etiquetaMesLarga, mesActual, sumarMeses } from '../../datos/fechas'
+import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses } from '../../datos/fechas'
 import { Mensaje } from '../../ui/Tarjeta'
 import { Bloque, EsqueletoGrafico } from '../../ui/Esqueleto'
 import { leyendaArriba } from '../../ui/graficos'
-import { SelectorMes, SelectorRangoMeses, Segmentado, atajosDeRango } from '../../ui/SelectorMes'
+import { SelectorMes, SelectorRangoMeses, atajosDeRango } from '../../ui/SelectorMes'
 import { mesesDisponibles } from '../../indicadores/evolucionArriendos/datos'
-import { META_OCUPACION, formatoNumero, formatoPct, formatoVariacion, laminaOcupacion, opcionesPorDefecto, type LaminaOcupacion, type Opciones } from './datos'
-import { COLOR_META, COLOR_NEGATIVO, COLOR_POSITIVO, COLOR_PRESUPUESTO, TABLA } from './pptx'
+import { META_OCUPACION, formatoComparacion, formatoDesglose, formatoNumero, formatoPct, formatoVariacion, laminaOcupacion, opcionesPorDefecto, type LaminaOcupacion, type Opciones } from './datos'
+import { COLOR_META, COLOR_NEGATIVO, COLOR_POSITIVO, COLOR_PRESUPUESTO, MESES_POR_LAMINA_DESGLOSE, TABLA } from './pptx'
 import { ubicarEtiquetas } from '../etiquetas'
 import { etiquetasOcupacion } from './etiquetas'
 
 const PRESUPUESTO = '#' + COLOR_PRESUPUESTO
-const sombra = (m: { proyectado: boolean }) => (m.proyectado ? { background: '#' + TABLA.proyectado } : undefined)
 const META = '#' + COLOR_META
+
+// Mes del reporte contra su presupuesto y el mismo mes del año anterior; vacío si no aplica.
+function Comparacion({ lamina }: { lamina: LaminaOcupacion }) {
+  return (
+    <div className="self-center">
+      <h3 className="border-b-2 border-burdeo pb-1 text-sm font-bold">Real vs. presupuesto y año anterior</h3>
+      <table className="mt-3 w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-white" style={{ background: '#' + TABLA.encabezado }}>
+            <th className="px-2 py-1.5" />
+            <th className="px-2 py-1.5 text-right font-semibold">{etiquetaMes(lamina.mesReporte)}</th>
+            <th className="px-2 py-1.5 text-right font-semibold">Ppto.</th>
+            <th className="px-2 py-1.5 text-right font-semibold">{etiquetaMes(sumarMeses(lamina.mesReporte, -12))}</th>
+          </tr>
+        </thead>
+        <tbody className="[&_td]:border-b [&_td]:border-[#d9d9d9] [&_td]:px-2 [&_td]:py-1.5 [&_td]:text-right [&_th]:border-b [&_th]:border-[#d9d9d9] [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-normal">
+          {lamina.comparacion.map((c) => {
+            const neto = c.nombre === 'Neto'
+            return (
+              <tr key={c.nombre} className={neto ? 'font-bold text-white' : undefined} style={neto ? { background: '#' + TABLA.total } : undefined}>
+                <th className={neto ? '!font-bold' : undefined}>{c.nombre}</th>
+                <td className="font-bold">{formatoComparacion(c.mes, c.tipo)}</td>
+                <td className={neto ? undefined : 'italic'} style={neto ? undefined : { color: '#' + TABLA.presupuesto }}>{formatoComparacion(c.presupuesto, c.tipo)}</td>
+                <td>{formatoComparacion(c.anterior, c.tipo)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+// Lámina siguiente: la hoja Evolución completa con todo el histórico (el período elegido arriba es solo para la de ocupación).
+export function LaminaDesgloseVista({ edificio, lamina }: { edificio: Edificio; lamina: LaminaOcupacion | null }) {
+  if (!lamina) return <Mensaje>Se arma con la hoja Evolución.</Mensaje>
+  const { meses, filas } = lamina.desglose
+  const estilo = { normal: undefined, presupuesto: { color: '#' + TABLA.presupuesto, fontStyle: 'italic' }, total: { background: '#' + TABLA.total, color: '#fff', fontWeight: 700 } }
+  return (
+    <article className="aparecer rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-8">
+      <header className="mb-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold sm:text-2xl">{edificio.nombre} | Evolución de arriendos</h2>
+          {meses.length > 0 && <p className="text-sm text-gris">{meses[0].etiqueta} a {meses.at(-1)!.etiqueta}</p>}
+        </div>
+        <div className="mt-2 flex h-1.5"><div className="w-[49%] bg-burdeo" /><div className="flex-1 bg-gris-claro" /></div>
+      </header>
+      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <table className="w-full text-xs tabular-nums">
+          <thead>
+            <tr className="text-white" style={{ background: '#' + TABLA.encabezado }}>
+              <th className="sticky left-0 px-2 py-1 text-left font-semibold whitespace-nowrap" style={{ background: '#' + TABLA.encabezado }}>Fecha</th>
+              {meses.map((m) => <th key={m.mes} className="px-2 py-1 text-right font-semibold whitespace-nowrap">{m.etiqueta}</th>)}
+            </tr>
+          </thead>
+          <tbody className="[&_td]:border-b [&_td]:border-[#d9d9d9] [&_td]:px-2 [&_td]:py-1 [&_td]:text-right [&_th]:border-b [&_th]:border-[#d9d9d9] [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-normal [&_th]:whitespace-nowrap">
+            {filas.flatMap((f) => [
+              ...(f.separar ? [<tr key={f.nombre + '-sep'} className="h-3" />] : []),
+              <tr key={f.nombre} style={estilo[f.estilo]}>
+                <th className="sticky left-0" style={{ background: f.estilo === 'total' ? '#' + TABLA.total : '#fff', fontWeight: f.estilo === 'total' ? 700 : undefined }}>{f.nombre}</th>
+                {meses.map((m, i) => (
+                  <td key={m.mes} style={m.proyectado && f.estilo !== 'total' ? { background: '#' + TABLA.proyectado } : undefined}>{formatoDesglose(f.valores[i], f.tipo)}</td>
+                ))}
+              </tr>,
+            ])}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-[11px] text-gris">Fuente: hoja Evolución, tal como la entrega la planilla. Columnas sombreadas: proyección (forecast). En PowerPoint se reparte en láminas de {MESES_POR_LAMINA_DESGLOSE} meses.</p>
+    </article>
+  )
+}
 
 // Vista previa de la lámina en la web: mismo contenido que la de PowerPoint, adaptada al ancho de la pantalla.
 export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edificio; onLamina: (l: LaminaOcupacion | null) => void }) {
@@ -28,7 +99,7 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
   const opciones: Opciones | null = base && { ...base, ...elegidas }
   const lamina = useMemo(() => (filas && opciones ? laminaOcupacion(filas, opciones) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filas, opciones?.mesReporte, opciones?.mesesTabla, opciones?.desde, opciones?.hasta])
+    [filas, opciones?.mesReporte, opciones?.desde, opciones?.hasta])
   useEffect(() => onLamina(lamina), [lamina, onLamina])
 
   // Esqueleto con la forma de la lámina: controles, título, tabla y gráfico.
@@ -75,7 +146,6 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
         <SelectorMes etiqueta="Mes del reporte" valor={opciones.mesReporte} min={meses[0]} max={meses.at(-1)!}
           atajos={[{ nombre: 'Último mes con datos', mes: base!.mesReporte }, { nombre: 'Mes pasado', mes: sumarMeses(mesActual(), -1) }, { nombre: 'Este mes', mes: mesActual() }]}
           onChange={(mesReporte) => setElegidas((o) => ({ ...o, mesReporte }))} />
-        <Segmentado etiqueta="Meses reales en la tabla" valor={opciones.mesesTabla} opciones={[1, 3, 6, 12]} onChange={(mesesTabla) => setElegidas((o) => ({ ...o, mesesTabla }))} />
         <SelectorRangoMeses etiqueta="Período del gráfico" desde={opciones.desde} hasta={opciones.hasta} min={meses[0]}
           atajos={atajosDeRango(opciones.mesReporte, meses[0], meses.at(-1)!)} onChange={(desde, hasta) => setElegidas((o) => ({ ...o, desde, hasta }))} />
       </div>
@@ -91,7 +161,7 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
 
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {/* Mismo formato de la lámina: encabezado pizarra, total (Neto) en pizarra claro con letra blanca,
-              presupuesto en gris cursiva, cifras a la derecha y meses proyectados con la columna sombreada. */}
+              presupuesto en gris cursiva, cifras a la derecha y solo meses reales. */}
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="text-white" style={{ background: '#' + TABLA.encabezado }}>
@@ -100,14 +170,14 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
               </tr>
             </thead>
             <tbody className="[&_td]:border-b [&_td]:border-[#d9d9d9] [&_td]:px-3 [&_td]:py-1.5 [&_td]:text-right [&_th]:border-b [&_th]:border-[#d9d9d9] [&_th]:px-3 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-normal [&_th]:whitespace-nowrap">
-              <tr><th>Ingresos</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.ingresos)}</td>)}</tr>
-              <tr><th>Salidas</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.salidas)}</td>)}</tr>
+              <tr><th>Ingresos</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.ingresos)}</td>)}</tr>
+              <tr><th>Salidas</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.salidas)}</td>)}</tr>
               <tr className="font-bold text-white" style={{ background: '#' + TABLA.total }}><th className="!font-bold">Neto</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.neto)}</td>)}</tr>
-              <tr className="italic" style={{ color: '#' + TABLA.presupuesto }}><th>Presupuesto (neto)</th>{lamina.tabla.map((m) => <td key={m.mes} style={sombra(m)}>{formatoNumero(m.presupuesto)}</td>)}</tr>
+              <tr className="italic" style={{ color: '#' + TABLA.presupuesto }}><th>Presupuesto (neto)</th>{lamina.tabla.map((m) => <td key={m.mes}>{formatoNumero(m.presupuesto)}</td>)}</tr>
               <tr>
                 <th className="!font-bold">Var. neto vs. ppto. (un.)</th>
                 {lamina.tabla.map((m) => (
-                  <td key={m.mes} className="font-bold" style={{ ...sombra(m), color: m.variacion === null ? undefined : '#' + (m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO) }}>
+                  <td key={m.mes} className="font-bold" style={{ color: m.variacion === null ? undefined : '#' + (m.variacion >= 0 ? COLOR_POSITIVO : COLOR_NEGATIVO) }}>
                     {formatoVariacion(m.variacion)}
                   </td>
                 ))}
@@ -116,7 +186,8 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
           </table>
         </div>
 
-        <div className="mt-6 h-72 sm:h-96">
+        <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <div className="h-72 sm:h-96 lg:col-span-2">
           <ResponsiveContainer>
             <LineChart data={lamina.puntos} margin={{ top: 8, right: 40, bottom: 16, left: 0 }}>
               {/* Sin grilla; ejes marcados y con título (X horizontal, Y vertical). */}
@@ -135,7 +206,9 @@ export function LaminaOcupacionVista({ edificio, onLamina }: { edificio: Edifici
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-[11px] text-gris">Fuente: hoja Evolución. Ocupación = arriendos acumulados / {lamina.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas. Columnas sombreadas: proyección (forecast).</p>
+        <Comparacion lamina={lamina} />
+        </div>
+        <p className="mt-2 text-[11px] text-gris">Fuente: hoja Evolución. Ocupación = arriendos acumulados / {lamina.totalUnidades ?? '—'} unidades. Neto = ingresos − salidas.</p>
       </article>
     </div>
   )
