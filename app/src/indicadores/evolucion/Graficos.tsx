@@ -27,7 +27,7 @@ function useHojas(edificio: Edificio, hojas: Hoja[]) {
 }
 
 // Mientras llegan las hojas, un esqueleto con la forma del gráfico; al llegar, el gráfico entra con un fundido.
-function Cuerpo({ cargando, error, vacio, forma = 'barras', children }: { cargando: boolean; error?: string; vacio: string | false; forma?: 'barras' | 'lineas' | 'dona'; children: ReactNode }) {
+export function Cuerpo({ cargando, error, vacio, forma = 'barras', children }: { cargando: boolean; error?: string; vacio: string | false; forma?: 'barras' | 'lineas' | 'dona'; children: ReactNode }) {
   if (cargando) return <EsqueletoGrafico tipo={forma} alto={ALTO} />
   if (error) return <Mensaje>{error}</Mensaje>
   if (vacio) return <Mensaje>{vacio}</Mensaje>
