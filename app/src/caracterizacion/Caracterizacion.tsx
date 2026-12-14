@@ -115,7 +115,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   )
 }
 
-// Dona con leyenda abajo; el porcentaje va en las tajadas mayores a `minimo` %. Es función y no componente:
+// Dona con la leyenda en lista a la derecha; el porcentaje va en las tajadas mayores a `minimo` %. Es función y no componente:
 // ResponsiveContainer le pasa el ancho y alto a su hijo directo, que tiene que ser el PieChart.
 function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: string[]; leyenda: (b: Barra) => string; minimo: number }) {
   return (
@@ -126,7 +126,7 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
         {datos.map((b, i) => <Cell key={b.nombre} fill={colores[i % colores.length]} />)}
       </Pie>
       <Tooltip {...tooltip} formatter={(v, n) => [`${v}`, n]} />
-      <Legend verticalAlign="bottom" iconType="square" iconSize={11} wrapperStyle={{ fontSize: 12 }}
+      <Legend layout="vertical" align="right" verticalAlign="middle" iconType="square" iconSize={11} wrapperStyle={{ fontSize: 12, lineHeight: "20px", textAlign: "left" }}
         formatter={(n: string) => nombreLeyenda(leyenda(datos.find((b) => b.nombre === n)!))} />
     </PieChart>
   )
