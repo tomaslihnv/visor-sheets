@@ -53,7 +53,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
 
       <Tarjeta exportable titulo="Ocupación residentes">
         <Cuerpo {...con} forma="dona" vacio={!ocupacion.length && 'Sin datos de ocupación en I. Contratos.'}>
-          <Dona datos={ocupacion} colores={PALETA_OCUP} leyenda={(b) => `${b.nombre} (${b.pct}%)`} minimo={6} />
+          {dona({ datos: ocupacion, colores: PALETA_OCUP, leyenda: (b) => `${b.nombre} (${b.pct}%)`, minimo: 6 })}
         </Cuerpo>
       </Tarjeta>
 
@@ -84,7 +84,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
 
       <Tarjeta exportable titulo="Residentes por sexo">
         <Cuerpo {...est} forma="dona" vacio={!sexo.some((b) => b.n) && 'Sin datos en la columna Sexo.'}>
-          <Dona datos={sexo} colores={[SLATE, GRANATE, GRIS]} leyenda={(b) => `${b.nombre} (${b.n})`} minimo={0} />
+          {dona({ datos: sexo, colores: [SLATE, GRANATE, GRIS], leyenda: (b) => `${b.nombre} (${b.n})`, minimo: 0 })}
         </Cuerpo>
       </Tarjeta>
 
@@ -115,8 +115,9 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   )
 }
 
-// Dona con leyenda abajo; el porcentaje va en las tajadas mayores a `minimo` %.
-function Dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: string[]; leyenda: (b: Barra) => string; minimo: number }) {
+// Dona con leyenda abajo; el porcentaje va en las tajadas mayores a `minimo` %. Es función y no componente:
+// ResponsiveContainer le pasa el ancho y alto a su hijo directo, que tiene que ser el PieChart.
+function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: string[]; leyenda: (b: Barra) => string; minimo: number }) {
   return (
     <PieChart>
       <Pie data={datos} dataKey="n" nameKey="nombre" innerRadius="50%" outerRadius="80%" stroke="#fff" strokeWidth={2} isAnimationActive={false} labelLine={false}
