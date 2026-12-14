@@ -59,4 +59,3 @@ export const EDIFICIOS: Edificio[] = [
 ]
 
 // Visor anterior, publicado en /visor-sheets/anterior/: ahí siguen las pestañas aún no migradas.
-export const urlVisorAnterior = (id: string) => `./anterior/?b=${id}`

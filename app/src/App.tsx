@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { saludo, nombreDe } from './ui/saludo'
-import { EDIFICIOS, urlVisorAnterior } from './edificios'
+import { EDIFICIOS } from './edificios'
 import { Pildora } from './ui/Pildora'
 import { salir } from './auth'
 import { EvolucionArriendos } from './indicadores/evolucionArriendos/Grafico'
@@ -9,8 +9,8 @@ import { StackingPlan } from './stacking/StackingPlan'
 import { GraficoAntiguedad, GraficoDesglose, GraficoEntrada, GraficoFlujo, GraficoMotivo, GraficoNetos, GraficoRenewal, GraficoSalidas, GraficoVencimientos } from './indicadores/evolucion/Graficos'
 import { PestanaLaminas } from './laminas/PestanaLaminas'
 import { TablaEstatus, TablaHoja } from './tablas/Tablas'
-import { Mensaje } from './ui/Tarjeta'
 import { Reparaciones } from './reparaciones/Reparaciones'
+import { Caracterizacion } from './caracterizacion/Caracterizacion'
 
 
 // Pestañas a nivel de edificio: las mismas del visor anterior, más Láminas.
@@ -110,14 +110,7 @@ export function App({ usuario }: { usuario: User }) {
         {pestana === 'venc' && <TablaHoja key={edificio.id} edificio={edificio} hoja="venc" />}
         {pestana === 'sal' && <TablaHoja key={edificio.id} edificio={edificio} hoja="sal" />}
         {pestana === 'reparaciones' && <Reparaciones key={edificio.id} edificio={edificio} />}
-        {pestana === 'caracterizacion' && (
-          <Mensaje>
-            <span className="text-center">
-              Esta pestaña todavía no está en la versión nueva.{' '}
-              <a href={`${urlVisorAnterior(edificio.id)}`} className="font-medium text-acento underline">Verla en el visor anterior</a>
-            </span>
-          </Mensaje>
-        )}
+        {pestana === 'caracterizacion' && <Caracterizacion key={edificio.id} edificio={edificio} />}
         {pestana === 'laminas' && <PestanaLaminas key={edificio.id} edificio={edificio} />}
       </main>
     </div>
