@@ -62,15 +62,28 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
 
       <Tarjeta exportable titulo="Caracterización">
         {estatus.cargando || contratos.cargando ? <EsqueletoTabla filas={5} columnas={1} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
-          <div className="grid gap-3">
-            <Indicador icono={AUTO} valor={`${kpi.pctEstac1}%`} sub="1 estacionamiento" mas={[
-              [`${kpi.pctEstac2}%`, '2+ estacionamientos'],
-              [kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—', `Estacionamientos ocupados en ${kpi.contratos} contratos`],
-            ]} />
-            <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
-            <PorTipologia icono={PERSONAS} filas={personas} cifra={(v) => coma(v)} texto="Personas por hogar" />
-            <Nacionalidades paises={paises} />
-            <PorTipologia icono={BILLETE} filas={porTipo} cifra={(v) => `${coma(v)}x`} texto="Salario / arriendo" />
+          <div className="divide-y divide-slate-100">
+            <Seccion icono={PERSONAS} titulo="Personas por hogar" nota="Promedio · mediana abajo">
+              <PorTipologia filas={personas} cifra={(v) => coma(v)} />
+            </Seccion>
+            <Seccion icono={BILLETE} titulo="Salario / arriendo" nota="Promedio · mediana abajo">
+              <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
+            </Seccion>
+            <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
+              <div className="grid grid-cols-3 gap-2">
+                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
+                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
+                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
+              </div>
+            </Seccion>
+            <Seccion icono={BANDERA} titulo="Nacionalidad">
+              <Nacionalidades paises={paises} />
+            </Seccion>
+            <Seccion icono={PATA} titulo="Mascota">
+              <p className="text-sm text-gris">
+                {kpi.pctMascota !== null ? <><span className="text-2xl font-bold text-[#2d3334]">{kpi.pctMascota}%</span> de los contratos tiene mascota</> : 'Sin datos de mascotas'}
+              </p>
+            </Seccion>
           </div>
         )}
       </Tarjeta>
@@ -137,53 +150,75 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
   )
 }
 
-// Una columna por tipología (y el total del edificio): promedio grande y mediana abajo.
-function PorTipologia({ icono, filas, cifra, texto }: { icono: ReactNode; filas: PorTipo[]; cifra: (v: number) => string; texto: string }) {
-  if (!filas.length) return null
-  const col = (t: PorTipo): [string, string, string] => [cifra(t.promedio), `${texto} · mediana ${cifra(t.mediana)}`, t.tipo]
-  const [valor, sub, arriba] = col(filas[0])
-  return <Indicador icono={icono} arriba={arriba} valor={valor} sub={sub} mas={filas.slice(1).map(col)} />
+// Un bloque de la tarjeta: encabezado chico (ícono, título y nota a la derecha) y su contenido.
+function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: string; nota?: string; children: ReactNode }) {
+  return (
+    <section className="py-4 first:pt-0 last:pb-0">
+      <header className="mb-3 flex items-center gap-2 text-gris">
+        <span className="h-4 w-4 shrink-0">{icono}</span>
+        <h3 className="text-xs font-semibold tracking-wide uppercase">{titulo}</h3>
+        {nota && <span className="ml-auto text-xs">{nota}</span>}
+      </header>
+      {children}
+    </section>
+  )
 }
 
-// Nacionalidades con su bandera, de mayor a menor; pasadas las 6 primeras, el resto va junto en "Otros".
-const MAX_PAISES = 6
-function Nacionalidades({ paises }: { paises: Nacionalidad[] }) {
-  if (!paises.length) return null
-  const resto = paises.slice(MAX_PAISES - 1)
-  const cols = paises.length > MAX_PAISES
-    ? [...paises.slice(0, MAX_PAISES - 1), { pais: `Otros (${resto.length})`, codigo: null, n: 0, pct: resto.reduce((s, p) => s + p.pct, 0) }]
-    : paises
+// Una cifra con su etiqueta arriba y un detalle abajo; `destacado` la pone sobre fondo de color (el total).
+function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor: string; detalle?: string; destacado?: boolean }) {
   return (
-    <div className="flex divide-x divide-slate-300 rounded-xl bg-slate-50 px-4 py-3">
-      {cols.map((p, i) => (
-        <div key={p.pais} className={`flex flex-1 items-center gap-3 ${i ? 'pl-4' : ''} ${i < cols.length - 1 ? 'pr-4' : ''}`}>
-          {p.codigo
-            ? <img src={`https://flagcdn.com/${p.codigo.toLowerCase()}.svg`} crossOrigin="anonymous" alt="" className="h-5 w-7 shrink-0 rounded-sm object-cover ring-1 ring-slate-200" />
-            : <div className="h-5 w-7 shrink-0 rounded-sm bg-slate-200" />}
-          <div>
-            <div className={`text-xl font-bold ${p.codigo === 'CL' && p.pct >= 60 ? 'text-acento' : ''}`}>{p.pct}%</div>
-            <div className="text-sm text-gris">{p.pais}</div>
-          </div>
-        </div>
-      ))}
+    <div className={`rounded-lg px-3 py-2 ${destacado ? 'bg-acento-suave' : 'bg-slate-50'}`}>
+      <div className={`truncate text-xs font-medium ${destacado ? 'text-acento' : 'text-gris'}`}>{etiqueta}</div>
+      <div className={`text-2xl leading-tight font-bold tabular-nums ${destacado ? 'text-acento' : ''}`}>{valor}</div>
+      {detalle && <div className="text-xs text-gris tabular-nums">{detalle}</div>}
     </div>
   )
 }
 
-// `mas`: columnas extra (valor, texto, encabezado opcional) al lado, separadas por una línea.
-function Indicador({ icono, valor, sub, arriba, apagado, acento, mas = [] }: { icono: ReactNode; valor: string; sub: string; arriba?: string; apagado?: boolean; acento?: boolean; mas?: [string, string, string?][] }) {
+// Una columna por tipología y el total del edificio al final, destacado: promedio grande y mediana abajo.
+function PorTipologia({ filas, cifra }: { filas: PorTipo[]; cifra: (v: number) => string }) {
+  if (!filas.length) return <p className="text-sm text-gris">Sin datos.</p>
   return (
-    <div className="flex items-center gap-4 rounded-xl bg-slate-50 px-4 py-3">
-      <div className={`h-8 w-8 shrink-0 ${apagado ? 'text-slate-300' : 'text-slate-600'}`}>{icono}</div>
-      <div className="flex flex-1 divide-x divide-slate-300">
-        {[[valor, sub, arriba], ...mas].map(([v, t, a], i) => (
-          <div key={i} className={`flex-1 ${i ? 'pl-4' : ''} ${i < mas.length ? 'pr-4' : ''}`}>
-            {a && <div className="text-xs font-bold uppercase text-gris">{a}</div>}
-            <div className={`text-xl font-bold ${acento ? 'text-acento' : apagado ? 'text-slate-400' : ''}`}>{v}</div>
-            <div className="text-sm text-gris">{t}</div>
-          </div>
-        ))}
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}>
+      {filas.map((t) => {
+        const total = t.tipo === 'Total edificio'
+        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={`med. ${cifra(t.mediana)}`} destacado={total} />
+      })}
+    </div>
+  )
+}
+
+// Nacionalidades de mayor a menor: la principal grande y el resto como lista con bandera.
+const Bandera = ({ codigo, grande }: { codigo: string | null; grande?: boolean }) => {
+  const tam = grande ? 'h-6 w-9' : 'h-3.5 w-5'
+  return codigo
+    ? <img src={`https://flagcdn.com/${codigo.toLowerCase()}.svg`} crossOrigin="anonymous" alt="" className={`${tam} shrink-0 rounded-sm object-cover ring-1 ring-slate-200`} />
+    : <span className={`${tam} shrink-0 rounded-sm bg-slate-200`} />
+}
+const porcentaje = (p: Nacionalidad) => (p.pct === 0 && p.n > 0 ? '<1%' : `${p.pct}%`)
+function Nacionalidades({ paises }: { paises: Nacionalidad[] }) {
+  if (!paises.length) return <p className="text-sm text-gris">Sin datos.</p>
+  const [primero, ...resto] = paises
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="flex items-center gap-3">
+        <Bandera codigo={primero.codigo} grande />
+        <div>
+          <div className={`text-2xl leading-tight font-bold tabular-nums ${primero.codigo === 'CL' && primero.pct >= 60 ? 'text-acento' : ''}`}>{porcentaje(primero)}</div>
+          <div className="text-xs text-gris">{primero.pais}</div>
+        </div>
       </div>
+      {resto.length > 0 && (
+        <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1.5 border-l border-slate-200 pl-6 text-sm">
+          {resto.map((p) => (
+            <li key={p.pais} className="flex items-center gap-1.5 whitespace-nowrap">
+              <Bandera codigo={p.codigo} />
+              <span>{p.pais}</span>
+              <span className="font-semibold tabular-nums">{porcentaje(p)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -195,3 +230,4 @@ const AUTO = svg(<><rect x="1" y="11" width="22" height="9" rx="2" /><path d="M5
 const PATA = svg(<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><circle cx="4" cy="8" r="2" /><path d="M9 10a5 5 0 0 1 6 0l3 6.5a2 2 0 0 1-2 3H8a2 2 0 0 1-2-3L9 10z" /></>)
 const PERSONAS = svg(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>)
 const BILLETE = svg(<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></>)
+const BANDERA = svg(<><path d="M4 22V4" /><path d="M4 4h13l-2 4 2 4H4" /></>)

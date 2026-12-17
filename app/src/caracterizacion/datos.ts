@@ -199,6 +199,12 @@ export interface Nacionalidad { pais: string; codigo: string | null; n: number; 
 const ALIAS: Record<string, string> = { INGLATERRA: 'GB', ESCOCIA: 'GB', GALES: 'GB', EEUU: 'US', USA: 'US', HOLANDA: 'NL' }
 // Códigos antiguos que Intl todavía nombra igual que el actual ("Rusia" = SU y RU, "Alemania" = DD y DE…).
 const OBSOLETOS = new Set(['AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'RH', 'SU', 'TP', 'UK', 'VD', 'YD', 'YU', 'ZR'])
+const GENTILICIOS: Record<string, string> = {
+  CHILENO: 'CL', VENEZOLANO: 'VE', PERUANO: 'PE', COLOMBIANO: 'CO', ARGENTINO: 'AR', BOLIVIANO: 'BO', ECUATORIANO: 'EC',
+  HAITIANO: 'HT', BRASILENO: 'BR', URUGUAYO: 'UY', PARAGUAYO: 'PY', MEXICANO: 'MX', CUBANO: 'CU', DOMINICANO: 'DO',
+  RUSO: 'RU', ALEMAN: 'DE', ESPANOL: 'ES', ITALIANO: 'IT', FRANCES: 'FR', INGLES: 'GB', BRITANICO: 'GB',
+  ESTADOUNIDENSE: 'US', NORTEAMERICANO: 'US', CHINO: 'CN', CANADIENSE: 'CA', UCRANIANO: 'UA', PORTUGUES: 'PT',
+}
 let paises: Map<string, string> | null = null
 export function codigoPais(nombre: string): string | null {
   if (!paises) {
@@ -211,7 +217,9 @@ export function codigoPais(nombre: string): string | null {
     }
   }
   const k = clave(nombre)
-  return ALIAS[k] ?? paises.get(k) ?? null
+  // También el gentilicio ("Ruso/a", "Chilena", "peruano"): se lleva a masculino y se busca en GENTILICIOS.
+  const g = k.replace(/\/[AO]$/, '').replace(/A$/, 'O').replace(/ESO$/, 'ES')
+  return ALIAS[k] ?? paises.get(k) ?? GENTILICIOS[g] ?? GENTILICIOS[g.replace(/O$/, '')] ?? null // "Alemana" → ALEMAN
 }
 export function nacionalidades(ea: Fila[]): Nacionalidad[] {
   const c = ea.filter(esContrato)
