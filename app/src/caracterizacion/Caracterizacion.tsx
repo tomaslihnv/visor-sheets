@@ -166,7 +166,6 @@ function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: 
 }
 
 // Una cifra con su etiqueta arriba y un detalle abajo; `destacado` la pone sobre fondo de color (el total).
-// Las tres líneas tienen alto fijo para que calcen con los rótulos de PorTipologia.
 function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor: string; detalle?: string; destacado?: boolean }) {
   return (
     <div className={`rounded-lg px-3 py-2 ${destacado ? 'bg-acento-suave' : 'bg-slate-50'}`}>
@@ -177,20 +176,14 @@ function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor
   )
 }
 
-// Una columna por tipología y el total del edificio al final, destacado: promedio grande y mediana abajo, con los
-// rótulos en la primera columna.
+// Una columna por tipología y el total del edificio al final, destacado: el promedio grande y la mediana abajo.
 function PorTipologia({ filas, cifra }: { filas: PorTipo[]; cifra: (v: number) => string }) {
   if (!filas.length) return <p className="text-sm text-gris">Sin datos.</p>
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `auto repeat(${filas.length}, minmax(0, 1fr))` }}>
-      <div className="py-2 pr-1 text-xs text-gris">
-        <div className="h-4" />
-        <div className="flex h-8 items-center whitespace-nowrap">Promedio x̄</div>
-        <div className="h-4 leading-4 whitespace-nowrap">Mediana x̃</div>
-      </div>
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}>
       {filas.map((t) => {
         const total = t.tipo === 'Total edificio'
-        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={cifra(t.mediana)} destacado={total} />
+        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={`mediana = ${cifra(t.mediana)}`} destacado={total} />
       })}
     </div>
   )
