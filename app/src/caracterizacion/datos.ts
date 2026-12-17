@@ -160,30 +160,29 @@ export function stockPorTipologia(ea: Fila[], edificio: string, hoy = new Date()
 
 const ordenTipos = (a: string, b: string) => Number(b === 'S') - Number(a === 'S') || a.localeCompare(b)
 
-// Personas por hogar por tipología: promedio de "Habitantes (n°)" de I. Contratos (todas las filas, como el
-// indicador general), con la tipología que tiene su "Depto." en Estatus actual.
-export function personasPorTipo(contratos: Fila[], ea: Fila[]): { tipo: string; promedio: number }[] {
+// Personas por hogar por tipología: "Habitantes (n°)" de I. Contratos (todas las filas, como el indicador general),
+// con la tipología que tiene su "Depto." en Estatus actual.
+export function personasPorTipo(contratos: Fila[], ea: Fila[]): PorTipo[] {
   const tipoDe = new Map(ea.map((f) => [texto(f['Unidad']).toUpperCase(), texto(f['Tipo'])]))
   const ks = Object.keys(contratos[0] ?? {})
   const hab = ks.find((k) => clave(k).includes('HABITANTES')), depto = ks.find((k) => clave(k) === 'DEPTO')
-  if (!hab || !depto) return []
-  const por: Record<string, number[]> = {}
-  for (const f of contratos) {
-    const t = tipoDe.get(texto(f[depto]).toUpperCase()), h = decimal(f[hab])
-    if (t && h > 0) (por[t] ??= []).push(h)
-  }
-  return Object.keys(por).sort(ordenTipos)
-    .map((tipo) => ({ tipo, promedio: Math.round((por[tipo].reduce((a, b) => a + b, 0) / por[tipo].length) * 10) / 10 }))
+  if (!hab) return []
+  return porTipoConTotal(contratos.map((f) => ({ tipo: (depto && tipoDe.get(texto(f[depto]).toUpperCase())) || '', v: decimal(f[hab]) })))
 }
 
-// Salario/arriendo por tipología (contratos vigentes): promedio y mediana. Estudios (S) primero, el resto en orden,
-// y al final el total del edificio.
-export function salarioArriendoPorTipo(unidades: { tipo: string; salarioArriendo: number | null }[]): { tipo: string; promedio: number; mediana: number }[] {
+// Salario/arriendo por tipología (contratos vigentes).
+export const salarioArriendoPorTipo = (unidades: { tipo: string; salarioArriendo: number | null }[]) =>
+  porTipoConTotal(unidades.map((u) => ({ tipo: u.tipo, v: u.salarioArriendo ?? 0 })))
+
+// Promedio y mediana por tipología de los valores > 0: estudios (S) primero, el resto en orden, y al final el total
+// del edificio (que incluye los que no tienen tipología).
+export interface PorTipo { tipo: string; promedio: number; mediana: number }
+function porTipoConTotal(valores: { tipo: string; v: number }[]): PorTipo[] {
   const por: Record<string, number[]> = {}, todos: number[] = []
-  for (const u of unidades) {
-    if (u.salarioArriendo === null || !(u.salarioArriendo > 0)) continue
-    todos.push(u.salarioArriendo)
-    if (u.tipo) (por[u.tipo] ??= []).push(u.salarioArriendo)
+  for (const { tipo, v } of valores) {
+    if (!(v > 0)) continue
+    todos.push(v)
+    if (tipo) (por[tipo] ??= []).push(v)
   }
   const r1 = (v: number) => Math.round(v * 10) / 10
   const fila = (tipo: string, v: number[]) => {

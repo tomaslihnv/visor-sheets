@@ -62,5 +62,8 @@ it('personas por hogar por tipología, cruzando Depto. con Estatus actual', () =
     { 'Depto.': '101', 'Habitantes (n°)': '1' }, { 'Depto.': '101', 'Habitantes (n°)': '2' },
     { 'Depto.': '102', 'Habitantes (n°)': '1' }, { 'Depto.': '904b', 'Habitantes (n°)': '3' }, { 'Depto.': '999', 'Habitantes (n°)': '4' },
   ]
-  expect(personasPorTipo(c, ea)).toEqual([{ tipo: 'S', promedio: 1 }, { tipo: '1D-1B', promedio: 1.5 }, { tipo: '2D-2B', promedio: 3 }])
+  expect(personasPorTipo(c, ea)).toEqual([
+    { tipo: 'S', promedio: 1, mediana: 1 }, { tipo: '1D-1B', promedio: 1.5, mediana: 1.5 }, { tipo: '2D-2B', promedio: 3, mediana: 3 },
+    { tipo: 'Total edificio', promedio: 2.2, mediana: 2 },
+  ])
 })

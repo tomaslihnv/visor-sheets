@@ -9,7 +9,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
-import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra } from './datos'
+import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -67,19 +67,9 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
               [kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—', `Estacionamientos ocupados en ${kpi.contratos} contratos`],
             ]} />
             <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
-            <Indicador icono={PERSONAS} valor={kpi.personasPorHogar !== null ? `${coma(kpi.personasPorHogar)} persona por hogar` : '—'}
-              sub={kpi.edadPromedio !== null ? `${kpi.edadPromedio} años promedio` : `${kpi.contratos} contratos activos`} apagado={kpi.personasPorHogar === null} />
-            {personas.length > 0 && (
-              <Indicador icono={PERSONAS} arriba={personas[0].tipo} valor={coma(personas[0].promedio)} sub="Personas por hogar"
-                mas={personas.slice(1).map((t) => [coma(t.promedio), 'Personas por hogar', t.tipo])} />
-            )}
+            <PorTipologia icono={PERSONAS} filas={personas} cifra={(v) => coma(v)} texto="Personas por hogar" />
             <Indicador icono={BANDERA} valor={`${kpi.pctChilenos}%`} sub="chilenos" acento={kpi.pctChilenos >= 60} />
-            {porTipo.length > 0 && (() => {
-              // Cada columna: promedio grande y mediana abajo.
-              const col = (t: (typeof porTipo)[number]): [string, string, string] => [`${coma(t.promedio)}x`, `Salario / arriendo · mediana ${coma(t.mediana)}x`, t.tipo]
-              const [v, sub, arriba] = col(porTipo[0])
-              return <Indicador icono={BILLETE} arriba={arriba} valor={v} sub={sub} mas={porTipo.slice(1).map(col)} />
-            })()}
+            <PorTipologia icono={BILLETE} filas={porTipo} cifra={(v) => `${coma(v)}x`} texto="Salario / arriendo" />
           </div>
         )}
       </Tarjeta>
@@ -144,6 +134,14 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
         formatter={(n: string) => nombreLeyenda(leyenda(datos.find((b) => b.nombre === n)!))} />
     </PieChart>
   )
+}
+
+// Una columna por tipología (y el total del edificio): promedio grande y mediana abajo.
+function PorTipologia({ icono, filas, cifra, texto }: { icono: ReactNode; filas: PorTipo[]; cifra: (v: number) => string; texto: string }) {
+  if (!filas.length) return null
+  const col = (t: PorTipo): [string, string, string] => [cifra(t.promedio), `${texto} · mediana ${cifra(t.mediana)}`, t.tipo]
+  const [valor, sub, arriba] = col(filas[0])
+  return <Indicador icono={icono} arriba={arriba} valor={valor} sub={sub} mas={filas.slice(1).map(col)} />
 }
 
 // `mas`: columnas extra (valor, texto, encabezado opcional) al lado, separadas por una línea.
