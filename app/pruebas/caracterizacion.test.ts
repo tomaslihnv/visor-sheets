@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import Papa from 'papaparse'
-import { categoriaOcupacion, composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, sexoResidentes, stockPorTipologia } from '../src/caracterizacion/datos'
+import { categoriaOcupacion, composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia } from '../src/caracterizacion/datos'
 import type { Fila } from '../src/datos/hojas'
 
 const ea = Papa.parse<Fila>(readFileSync(new URL('./datos/ech_estatus.csv', import.meta.url), 'utf8').trim(), { header: true, skipEmptyLines: true }).data
@@ -45,4 +45,19 @@ it('separa contratos con 1 y con 2+ estacionamientos', () => {
   const fila = (estac: string): Fila => ({ Destino: '-', Estatus: '1', 'Estac. ': estac })
   const k = indicadores([fila(' 1'), fila(' 2'), fila(' -'), fila(' 1')], [], [])
   expect([k.pctEstac1, k.pctEstac2, k.estacPorDepto]).toEqual([50, 25, 1])
+})
+
+it('mediana de salario/arriendo por tipología, estudios primero', () => {
+  const u = (tipo: string, salarioArriendo: number | null) => ({ tipo, salarioArriendo })
+  expect(salarioArriendoPorTipo([u('2D-2B', 5), u('1D-1B', 3), u('S', 2), u('1D-1B', 4), u('S', 6), u('S', 3), u('2D-2B', null)]))
+    .toEqual([{ tipo: 'S', mediana: 3 }, { tipo: '1D-1B', mediana: 3.5 }, { tipo: '2D-2B', mediana: 5 }])
+})
+
+it('personas por hogar por tipología, cruzando Depto. con Estatus actual', () => {
+  const ea: Fila[] = [{ Unidad: '101', Tipo: '1D-1B' }, { Unidad: '102', Tipo: 'S' }, { Unidad: '904B', Tipo: '2D-2B' }]
+  const c: Fila[] = [
+    { 'Depto.': '101', 'Habitantes (n°)': '1' }, { 'Depto.': '101', 'Habitantes (n°)': '2' },
+    { 'Depto.': '102', 'Habitantes (n°)': '1' }, { 'Depto.': '904b', 'Habitantes (n°)': '3' }, { 'Depto.': '999', 'Habitantes (n°)': '4' },
+  ]
+  expect(personasPorTipo(c, ea)).toEqual([{ tipo: 'S', promedio: 1 }, { tipo: '1D-1B', promedio: 1.5 }, { tipo: '2D-2B', promedio: 3 }])
 })

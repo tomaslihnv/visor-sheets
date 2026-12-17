@@ -157,3 +157,30 @@ export function stockPorTipologia(ea: Fila[], edificio: string, hoy = new Date()
   const suma = (k: 'stock' | 'firmas') => filas.reduce((s, f) => s + f[k], 0)
   return { filas, total: fila('Total', suma('stock'), suma('firmas')), meses }
 }
+
+const ordenTipos = (a: string, b: string) => Number(b === 'S') - Number(a === 'S') || a.localeCompare(b)
+
+// Personas por hogar por tipología: promedio de "Habitantes (n°)" de I. Contratos (todas las filas, como el
+// indicador general), con la tipología que tiene su "Depto." en Estatus actual.
+export function personasPorTipo(contratos: Fila[], ea: Fila[]): { tipo: string; promedio: number }[] {
+  const tipoDe = new Map(ea.map((f) => [texto(f['Unidad']).toUpperCase(), texto(f['Tipo'])]))
+  const ks = Object.keys(contratos[0] ?? {})
+  const hab = ks.find((k) => clave(k).includes('HABITANTES')), depto = ks.find((k) => clave(k) === 'DEPTO')
+  if (!hab || !depto) return []
+  const por: Record<string, number[]> = {}
+  for (const f of contratos) {
+    const t = tipoDe.get(texto(f[depto]).toUpperCase()), h = decimal(f[hab])
+    if (t && h > 0) (por[t] ??= []).push(h)
+  }
+  return Object.keys(por).sort(ordenTipos)
+    .map((tipo) => ({ tipo, promedio: Math.round((por[tipo].reduce((a, b) => a + b, 0) / por[tipo].length) * 10) / 10 }))
+}
+
+// Mediana de salario/arriendo por tipología (contratos vigentes). Estudios (S) primero, el resto en orden.
+export function salarioArriendoPorTipo(unidades: { tipo: string; salarioArriendo: number | null }[]): { tipo: string; mediana: number }[] {
+  const por: Record<string, number[]> = {}
+  for (const u of unidades) if (u.tipo && u.salarioArriendo !== null && u.salarioArriendo > 0) (por[u.tipo] ??= []).push(u.salarioArriendo)
+  const mediana = (v: number[]) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2 }
+  return Object.keys(por).sort(ordenTipos)
+    .map((tipo) => ({ tipo, mediana: Math.round(mediana(por[tipo]) * 10) / 10 }))
+}

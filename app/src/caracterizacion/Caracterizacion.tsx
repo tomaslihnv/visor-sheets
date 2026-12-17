@@ -9,7 +9,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
-import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, sexoResidentes, stockPorTipologia, type Barra } from './datos'
+import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -31,8 +31,10 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const sexo = useMemo(() => sexoResidentes(ea), [ea])
   const edad = useMemo(() => edadPorTipologia(ea), [ea])
   const stock = useMemo(() => stockPorTipologia(ea, edificio.id), [ea, edificio.id])
-  const kpi = useMemo(() => indicadores(ea, filasC,
-    [...unidades.values()].filter((u) => u.categoria === 'contrato').map((u) => u.salarioArriendo)), [ea, filasC, unidades])
+  const vigentes = useMemo(() => [...unidades.values()].filter((u) => u.categoria === 'contrato'), [unidades])
+  const kpi = useMemo(() => indicadores(ea, filasC, vigentes.map((u) => u.salarioArriendo)), [ea, filasC, vigentes])
+  const porTipo = useMemo(() => salarioArriendoPorTipo(vigentes), [vigentes])
+  const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
 
   return (
     <div className="grid gap-6 xl:grid-cols-3">
@@ -67,8 +69,16 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
             <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
             <Indicador icono={PERSONAS} valor={kpi.personasPorHogar !== null ? `${coma(kpi.personasPorHogar)} persona por hogar` : '—'}
               sub={kpi.edadPromedio !== null ? `${kpi.edadPromedio} años promedio` : `${kpi.contratos} contratos activos`} apagado={kpi.personasPorHogar === null} />
+            {personas.length > 0 && (
+              <Indicador icono={PERSONAS} arriba={personas[0].tipo} valor={coma(personas[0].promedio)} sub="Personas por hogar"
+                mas={personas.slice(1).map((t) => [coma(t.promedio), 'Personas por hogar', t.tipo])} />
+            )}
             <Indicador icono={BANDERA} valor={`${kpi.pctChilenos}%`} sub="chilenos" acento={kpi.pctChilenos >= 60} />
             <Indicador icono={BILLETE} valor={kpi.salarioArriendo !== null ? `${coma(kpi.salarioArriendo)}x` : '—'} sub="salario / arriendo" apagado={kpi.salarioArriendo === null} />
+            {porTipo.length > 0 && (
+              <Indicador icono={BILLETE} arriba={porTipo[0].tipo} valor={`${coma(porTipo[0].mediana)}x`} sub="Mediana"
+                mas={porTipo.slice(1).map((t) => [`${coma(t.mediana)}x`, 'Mediana', t.tipo])} />
+            )}
           </div>
         )}
       </Tarjeta>
@@ -135,14 +145,15 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
   )
 }
 
-// `mas`: columnas extra (valor, texto) al lado, separadas por una línea.
-function Indicador({ icono, valor, sub, apagado, acento, mas = [] }: { icono: ReactNode; valor: string; sub: string; apagado?: boolean; acento?: boolean; mas?: [string, string][] }) {
+// `mas`: columnas extra (valor, texto, encabezado opcional) al lado, separadas por una línea.
+function Indicador({ icono, valor, sub, arriba, apagado, acento, mas = [] }: { icono: ReactNode; valor: string; sub: string; arriba?: string; apagado?: boolean; acento?: boolean; mas?: [string, string, string?][] }) {
   return (
     <div className="flex items-center gap-4 rounded-xl bg-slate-50 px-4 py-3">
       <div className={`h-8 w-8 shrink-0 ${apagado ? 'text-slate-300' : 'text-slate-600'}`}>{icono}</div>
       <div className="flex flex-1 divide-x divide-slate-300">
-        {[[valor, sub], ...mas].map(([v, t], i) => (
+        {[[valor, sub, arriba], ...mas].map(([v, t, a], i) => (
           <div key={i} className={`flex-1 ${i ? 'pl-4' : ''} ${i < mas.length ? 'pr-4' : ''}`}>
+            {a && <div className="text-xs font-bold uppercase text-gris">{a}</div>}
             <div className={`text-xl font-bold ${acento ? 'text-acento' : apagado ? 'text-slate-400' : ''}`}>{v}</div>
             <div className="text-sm text-gris">{t}</div>
           </div>
