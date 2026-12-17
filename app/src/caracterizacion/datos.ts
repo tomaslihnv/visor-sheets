@@ -68,6 +68,7 @@ export function ocupacionResidentes(contratos: Fila[]): Barra[] {
 // ── Indicadores ──
 export interface Indicadores {
   contratos: number
+  pctEstac0: number // contratos sin estacionamiento
   pctEstac1: number // contratos con 1 estacionamiento
   pctEstac2: number // contratos con 2 o más
   estacPorDepto: number | null // estacionamientos arrendados / deptos. con contrato
@@ -92,6 +93,7 @@ export function indicadores(ea: Fila[], contratos: Fila[], salarioArriendo: (num
   const estac = c.map((f) => decimal(valor(f, 'Estac.', 'Estac. ', 'Estacionamiento')) || 0)
   return {
     contratos: c.length,
+    pctEstac0: pct(estac.filter((n) => n === 0).length),
     pctEstac1: pct(estac.filter((n) => n === 1).length),
     pctEstac2: pct(estac.filter((n) => n >= 2).length),
     estacPorDepto: c.length ? Math.round((estac.reduce((a, b) => a + b, 0) / c.length) * 100) / 100 : null,
