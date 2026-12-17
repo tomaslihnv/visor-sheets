@@ -192,3 +192,39 @@ function porTipoConTotal(valores: { tipo: string; v: number }[]): PorTipo[] {
   if (!todos.length) return []
   return [...Object.keys(por).sort(ordenTipos).map((t) => fila(t, por[t])), fila('Total edificio', todos)]
 }
+
+// Nacionalidades de los contratos vigentes, de mayor a menor (% sobre todos los contratos). La columna trae el país
+// en español ("CHILE", "Venezuela", "Perú"): se reconoce con los nombres de Intl y unos pocos alias.
+export interface Nacionalidad { pais: string; codigo: string | null; n: number; pct: number }
+const ALIAS: Record<string, string> = { INGLATERRA: 'GB', ESCOCIA: 'GB', GALES: 'GB', EEUU: 'US', USA: 'US', HOLANDA: 'NL' }
+// Códigos antiguos que Intl todavía nombra igual que el actual ("Rusia" = SU y RU, "Alemania" = DD y DE…).
+const OBSOLETOS = new Set(['AN', 'BU', 'CS', 'DD', 'DY', 'FX', 'HV', 'NH', 'RH', 'SU', 'TP', 'UK', 'VD', 'YD', 'YU', 'ZR'])
+let paises: Map<string, string> | null = null
+export function codigoPais(nombre: string): string | null {
+  if (!paises) {
+    paises = new Map()
+    const dn = new Intl.DisplayNames(['es'], { type: 'region' })
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    for (const a of L) for (const b of L) {
+      const n = dn.of(a + b)
+      if (n && n !== a + b && !OBSOLETOS.has(a + b)) paises.set(clave(n), a + b)
+    }
+  }
+  const k = clave(nombre)
+  return ALIAS[k] ?? paises.get(k) ?? null
+}
+export function nacionalidades(ea: Fila[]): Nacionalidad[] {
+  const c = ea.filter(esContrato)
+  const dn = new Intl.DisplayNames(['es'], { type: 'region' })
+  const por = new Map<string, Nacionalidad>()
+  for (const f of c) {
+    const v = texto(valor(f, 'Nacionalidad', 'Nacion', 'Pais'))
+    if (!v || v === '-' || v.toUpperCase() === 'X') continue
+    const codigo = codigoPais(v)
+    const pais = codigo ? dn.of(codigo)! : v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()
+    const e = por.get(pais) ?? { pais, codigo, n: 0, pct: 0 }
+    e.n++
+    por.set(pais, e)
+  }
+  return [...por.values()].map((e) => ({ ...e, pct: Math.round((e.n / (c.length || 1)) * 100) })).sort((a, b) => b.n - a.n)
+}

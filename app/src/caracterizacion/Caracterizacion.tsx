@@ -9,7 +9,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
-import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type PorTipo } from './datos'
+import { composicionHogar, edadPorTipologia, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -34,6 +34,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const vigentes = useMemo(() => [...unidades.values()].filter((u) => u.categoria === 'contrato'), [unidades])
   const kpi = useMemo(() => indicadores(ea, filasC, vigentes.map((u) => u.salarioArriendo)), [ea, filasC, vigentes])
   const porTipo = useMemo(() => salarioArriendoPorTipo(vigentes), [vigentes])
+  const paises = useMemo(() => nacionalidades(ea), [ea])
   const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
 
   return (
@@ -68,7 +69,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
             ]} />
             <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
             <PorTipologia icono={PERSONAS} filas={personas} cifra={(v) => coma(v)} texto="Personas por hogar" />
-            <Indicador icono={BANDERA} valor={`${kpi.pctChilenos}%`} sub="chilenos" acento={kpi.pctChilenos >= 60} />
+            <Nacionalidades paises={paises} />
             <PorTipologia icono={BILLETE} filas={porTipo} cifra={(v) => `${coma(v)}x`} texto="Salario / arriendo" />
           </div>
         )}
@@ -144,6 +145,31 @@ function PorTipologia({ icono, filas, cifra, texto }: { icono: ReactNode; filas:
   return <Indicador icono={icono} arriba={arriba} valor={valor} sub={sub} mas={filas.slice(1).map(col)} />
 }
 
+// Nacionalidades con su bandera, de mayor a menor; pasadas las 6 primeras, el resto va junto en "Otros".
+const MAX_PAISES = 6
+function Nacionalidades({ paises }: { paises: Nacionalidad[] }) {
+  if (!paises.length) return null
+  const resto = paises.slice(MAX_PAISES - 1)
+  const cols = paises.length > MAX_PAISES
+    ? [...paises.slice(0, MAX_PAISES - 1), { pais: `Otros (${resto.length})`, codigo: null, n: 0, pct: resto.reduce((s, p) => s + p.pct, 0) }]
+    : paises
+  return (
+    <div className="flex divide-x divide-slate-300 rounded-xl bg-slate-50 px-4 py-3">
+      {cols.map((p, i) => (
+        <div key={p.pais} className={`flex flex-1 items-center gap-3 ${i ? 'pl-4' : ''} ${i < cols.length - 1 ? 'pr-4' : ''}`}>
+          {p.codigo
+            ? <img src={`https://flagcdn.com/${p.codigo.toLowerCase()}.svg`} crossOrigin="anonymous" alt="" className="h-5 w-7 shrink-0 rounded-sm object-cover ring-1 ring-slate-200" />
+            : <div className="h-5 w-7 shrink-0 rounded-sm bg-slate-200" />}
+          <div>
+            <div className={`text-xl font-bold ${p.codigo === 'CL' && p.pct >= 60 ? 'text-acento' : ''}`}>{p.pct}%</div>
+            <div className="text-sm text-gris">{p.pais}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // `mas`: columnas extra (valor, texto, encabezado opcional) al lado, separadas por una línea.
 function Indicador({ icono, valor, sub, arriba, apagado, acento, mas = [] }: { icono: ReactNode; valor: string; sub: string; arriba?: string; apagado?: boolean; acento?: boolean; mas?: [string, string, string?][] }) {
   return (
@@ -169,10 +195,3 @@ const AUTO = svg(<><rect x="1" y="11" width="22" height="9" rx="2" /><path d="M5
 const PATA = svg(<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><circle cx="4" cy="8" r="2" /><path d="M9 10a5 5 0 0 1 6 0l3 6.5a2 2 0 0 1-2 3H8a2 2 0 0 1-2-3L9 10z" /></>)
 const PERSONAS = svg(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>)
 const BILLETE = svg(<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></>)
-const BANDERA = (
-  <svg viewBox="0 0 24 24">
-    <clipPath id="banderaChile"><rect x="1" y="4" width="22" height="16" rx="1.5" /></clipPath>
-    <g clipPath="url(#banderaChile)"><rect x="1" y="4" width="22" height="16" fill="#fff" /><rect x="1" y="12" width="22" height="8" fill="#D52B1E" /><rect x="1" y="4" width="8" height="8" fill="#0039A6" /></g>
-    <path d="M5 6.1l.55 1.55h1.63l-1.32 1 .5 1.55L5 9.3l-1.36.9.5-1.55-1.32-1h1.63z" fill="#fff" />
-  </svg>
-)
