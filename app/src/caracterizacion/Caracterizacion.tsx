@@ -60,7 +60,8 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       <Tarjeta exportable titulo="Caracterización">
         {estatus.cargando || contratos.cargando ? <EsqueletoTabla filas={5} columnas={1} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <div className="grid gap-3">
-            <Indicador icono={AUTO} valor={`${kpi.pctEstac}%`} sub="tiene estacionamiento" />
+            <Indicador icono={AUTO} valor={`${kpi.pctEstac1}% 1 estac. | ${kpi.pctEstac2}% 2+`}
+              sub={kpi.estacPorDepto !== null ? `tiene estacionamiento · ${coma(kpi.estacPorDepto, 2)} estac. por depto.` : 'tiene estacionamiento'} />
             <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
             <Indicador icono={PERSONAS} valor={kpi.personasPorHogar !== null ? `${coma(kpi.personasPorHogar)} persona por hogar` : '—'}
               sub={kpi.edadPromedio !== null ? `${kpi.edadPromedio} años promedio` : `${kpi.contratos} contratos activos`} apagado={kpi.personasPorHogar === null} />
