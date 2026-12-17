@@ -176,11 +176,20 @@ export function personasPorTipo(contratos: Fila[], ea: Fila[]): { tipo: string; 
     .map((tipo) => ({ tipo, promedio: Math.round((por[tipo].reduce((a, b) => a + b, 0) / por[tipo].length) * 10) / 10 }))
 }
 
-// Mediana de salario/arriendo por tipología (contratos vigentes). Estudios (S) primero, el resto en orden.
-export function salarioArriendoPorTipo(unidades: { tipo: string; salarioArriendo: number | null }[]): { tipo: string; mediana: number }[] {
-  const por: Record<string, number[]> = {}
-  for (const u of unidades) if (u.tipo && u.salarioArriendo !== null && u.salarioArriendo > 0) (por[u.tipo] ??= []).push(u.salarioArriendo)
-  const mediana = (v: number[]) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2 }
-  return Object.keys(por).sort(ordenTipos)
-    .map((tipo) => ({ tipo, mediana: Math.round(mediana(por[tipo]) * 10) / 10 }))
+// Salario/arriendo por tipología (contratos vigentes): promedio y mediana. Estudios (S) primero, el resto en orden,
+// y al final el total del edificio.
+export function salarioArriendoPorTipo(unidades: { tipo: string; salarioArriendo: number | null }[]): { tipo: string; promedio: number; mediana: number }[] {
+  const por: Record<string, number[]> = {}, todos: number[] = []
+  for (const u of unidades) {
+    if (u.salarioArriendo === null || !(u.salarioArriendo > 0)) continue
+    todos.push(u.salarioArriendo)
+    if (u.tipo) (por[u.tipo] ??= []).push(u.salarioArriendo)
+  }
+  const r1 = (v: number) => Math.round(v * 10) / 10
+  const fila = (tipo: string, v: number[]) => {
+    const o = [...v].sort((a, b) => a - b), m = o.length >> 1
+    return { tipo, promedio: r1(v.reduce((a, b) => a + b, 0) / v.length), mediana: r1(o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) }
+  }
+  if (!todos.length) return []
+  return [...Object.keys(por).sort(ordenTipos).map((t) => fila(t, por[t])), fila('Total edificio', todos)]
 }

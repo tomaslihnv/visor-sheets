@@ -74,11 +74,12 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
                 mas={personas.slice(1).map((t) => [coma(t.promedio), 'Personas por hogar', t.tipo])} />
             )}
             <Indicador icono={BANDERA} valor={`${kpi.pctChilenos}%`} sub="chilenos" acento={kpi.pctChilenos >= 60} />
-            <Indicador icono={BILLETE} valor={kpi.salarioArriendo !== null ? `${coma(kpi.salarioArriendo)}x` : '—'} sub="salario / arriendo" apagado={kpi.salarioArriendo === null} />
-            {porTipo.length > 0 && (
-              <Indicador icono={BILLETE} arriba={porTipo[0].tipo} valor={`${coma(porTipo[0].mediana)}x`} sub="Mediana"
-                mas={porTipo.slice(1).map((t) => [`${coma(t.mediana)}x`, 'Mediana', t.tipo])} />
-            )}
+            {porTipo.length > 0 && (() => {
+              // Cada columna: promedio grande y mediana abajo.
+              const col = (t: (typeof porTipo)[number]): [string, string, string] => [`${coma(t.promedio)}x`, `Salario / arriendo · mediana ${coma(t.mediana)}x`, t.tipo]
+              const [v, sub, arriba] = col(porTipo[0])
+              return <Indicador icono={BILLETE} arriba={arriba} valor={v} sub={sub} mas={porTipo.slice(1).map(col)} />
+            })()}
           </div>
         )}
       </Tarjeta>
