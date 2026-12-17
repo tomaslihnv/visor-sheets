@@ -13,7 +13,7 @@ import { composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, s
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
-const PALETA_OCUP = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412', '#0369a1', '#b45309', '#374151', '#be185d', '#0e7490', '#65a30d', '#57534e']
+const PALETA_OCUP = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412', '#0369a1', '#b45309', '#374151', '#be185d', '#0e7490', '#65a30d', '#57534e', '#a16207']
 const COLOR_HOGAR: Record<string, string> = { Individual: SLATE, Pareja: GRIS, Familia: GRANATE, Padres: '#2d6a4f' }
 const tooltip = { contentStyle: { fontSize: 13, borderRadius: 8 }, cursor: { fill: '#2d33340a' } }
 const coma = (v: number, d = 1) => v.toFixed(d).replace('.', ',')

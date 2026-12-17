@@ -21,11 +21,13 @@ describe('caracterización', () => {
     expect(categoriaOcupacion('Médico')).toBe('Salud')
     expect(categoriaOcupacion('Dueño de casa')).toBe('Empresarios e Independientes')
     expect(categoriaOcupacion('Astronauta')).toBe('Otros')
+    expect(categoriaOcupacion('Jubilada')).toBe('Jubilados')
+    expect(categoriaOcupacion('Estudiante de Derecho')).toBe('Estudiantes')
     const c: Fila[] = [
       { 'Actividad Laboral': 'Abogado', Estatus: 'Trabajador', 'Habitantes (n°)': '2' },
       { 'Actividad Laboral': 'Profesora', Estatus: 'Estudiante', 'Habitantes (n°)': '1' },
     ]
-    expect(ocupacionResidentes(c).map((b) => [b.nombre, b.n])).toEqual([['Legal', 1], ['Educación', 1], ['Estudiantes y Jubilados', 1]])
+    expect(ocupacionResidentes(c).map((b) => [b.nombre, b.n])).toEqual([['Legal', 1], ['Educación', 1], ['Estudiantes', 1]])
     expect(indicadores(ea, c, [2, 4, null]).personasPorHogar).toBe(1.5)
     expect(indicadores(ea, c, [2, 4, null]).salarioArriendo).toBe(3)
   })
