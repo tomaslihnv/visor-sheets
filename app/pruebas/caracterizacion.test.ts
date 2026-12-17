@@ -69,7 +69,7 @@ it('personas por hogar por tipología, cruzando Depto. con Estatus actual', () =
 })
 
 it('nacionalidades con su código de país', () => {
-  expect(['CHILE', 'Perú', 'PERU', 'Haiti', 'INGLATERRA', 'RUSIA', 'Venezuela', 'ALEMANIA', 'Brasil', 'Marte'].map(codigoPais)).toEqual(['CL', 'PE', 'PE', 'HT', 'GB', 'RU', 'VE', 'DE', 'BR', null])
+  expect(['CHILE', 'Perú', 'PERU', 'Haiti', 'INGLATERRA', 'RUSIA', 'Venezuela', 'ALEMANIA', 'Brasil', 'Ruso/a', 'Chilena', 'ALEMANA', 'francesa', 'Marte'].map(codigoPais)).toEqual(['CL', 'PE', 'PE', 'HT', 'GB', 'RU', 'VE', 'DE', 'BR', 'RU', 'CL', 'DE', 'FR', null])
   const f = (n: string): Fila => ({ Destino: '-', Estatus: '1', Nacionalidad: n })
   expect(nacionalidades([f('CHILE'), f('Chile'), f('PERU'), f('-')]).map((p) => [p.pais, p.codigo, p.n, p.pct])).toEqual([['Chile', 'CL', 2, 50], ['Perú', 'PE', 1, 25]])
 })
