@@ -45,7 +45,8 @@ const OCUPACIONES: [string, string[]][] = [
   ['Administración y Oficina', ['SECRETARI', 'ASISTENTE', 'ADMINISTRATIV', 'ADMINISTRACION', 'ADMIN']],
   ['Oficios y Técnicos', ['OBRERO', 'OPERARIO', 'OPERADOR', 'MECANIC', 'ELECTRIC', 'ELECTROMECANIC', 'CONDUCTOR', 'CHOFER', 'TRANSPORTISTA', 'PORTUARIO', 'AGRICOLA', 'MINERO', 'CONSTRUCTOR', 'MANTENCION', 'MANTENEDOR', 'TECNIC']],
   ['Arquitectura y Diseño', ['ARQUITECTO', 'GEOMENSOR', 'DISENADOR', 'GEOFISIC', 'GEOSCIENT', 'PAISAJIST']],
-  ['Estudiantes y Jubilados', ['ESTUDIANTE', 'JUBILAD', 'PENSIONADO', 'TRAINEE']],
+  ['Estudiantes', ['ESTUDIANTE', 'TRAINEE']],
+  ['Jubilados', ['JUBILAD', 'PENSIONADO']],
 ]
 export const categoriaOcupacion = (o: string) => OCUPACIONES.find(([, kws]) => kws.some((k) => clave(o).includes(k)))?.[0] ?? 'Otros'
 
@@ -59,7 +60,7 @@ export function ocupacionResidentes(contratos: Fila[]): Barra[] {
   for (const f of contratos) {
     const o = ocup ? texto(f[ocup]) : ''
     if (o) cats.push(categoriaOcupacion(o))
-    if (estatus && clave(f[estatus] ?? '') === 'ESTUDIANTE') cats.push('Estudiantes y Jubilados')
+    if (estatus && clave(f[estatus] ?? '') === 'ESTUDIANTE') cats.push('Estudiantes')
   }
   return conPct(contar(cats))
 }
