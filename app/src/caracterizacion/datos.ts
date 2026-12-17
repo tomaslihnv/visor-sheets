@@ -67,7 +67,9 @@ export function ocupacionResidentes(contratos: Fila[]): Barra[] {
 // ── Indicadores ──
 export interface Indicadores {
   contratos: number
-  pctEstac: number
+  pctEstac1: number // contratos con 1 estacionamiento
+  pctEstac2: number // contratos con 2 o más
+  estacPorDepto: number | null // estacionamientos arrendados / deptos. con contrato
   pctMascota: number | null
   personasPorHogar: number | null
   edadPromedio: number | null
@@ -85,9 +87,13 @@ export function indicadores(ea: Fila[], contratos: Fila[], salarioArriendo: (num
   const ratios = salarioArriendo.filter((v): v is number => v !== null && v > 0)
   const conMascota = c.some((f) => valor(f, 'Mascota') !== '')
   const p = prom(edades), h = prom(habs), r = prom(ratios)
+  // "Estac." trae cuántos estacionamientos tiene el contrato ("-" = ninguno).
+  const estac = c.map((f) => decimal(valor(f, 'Estac.', 'Estac. ', 'Estacionamiento')) || 0)
   return {
     contratos: c.length,
-    pctEstac: pct(c.filter((f) => decimal(valor(f, 'Estac.', 'Estac. ', 'Estacionamiento') || '0') > 0).length),
+    pctEstac1: pct(estac.filter((n) => n === 1).length),
+    pctEstac2: pct(estac.filter((n) => n >= 2).length),
+    estacPorDepto: c.length ? Math.round((estac.reduce((a, b) => a + b, 0) / c.length) * 100) / 100 : null,
     pctMascota: conMascota ? pct(c.filter((f) => texto(valor(f, 'Mascota')) === '1').length) : null,
     personasPorHogar: h === null ? null : Math.round(h * 10) / 10,
     edadPromedio: p === null ? null : Math.round(p),
