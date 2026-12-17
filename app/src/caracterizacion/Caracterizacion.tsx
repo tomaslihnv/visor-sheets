@@ -63,10 +63,10 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       <Tarjeta exportable titulo="Caracterización">
         {estatus.cargando || contratos.cargando ? <EsqueletoTabla filas={5} columnas={1} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <div className="divide-y divide-slate-100">
-            <Seccion icono={PERSONAS} titulo="Personas por hogar" nota="x̄ promedio · x̃ mediana">
+            <Seccion icono={PERSONAS} titulo="Personas por hogar">
               <PorTipologia filas={personas} cifra={(v) => coma(v)} />
             </Seccion>
-            <Seccion icono={BILLETE} titulo="Salario / arriendo" nota="x̄ promedio · x̃ mediana">
+            <Seccion icono={BILLETE} titulo="Salario / arriendo">
               <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
             </Seccion>
             <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
@@ -165,27 +165,31 @@ function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: 
 }
 
 // Una cifra con su etiqueta arriba y un detalle abajo; `destacado` la pone sobre fondo de color (el total).
-// `simbolo`: va chico antes de la cifra ("x̄ =").
-function Dato({ etiqueta, valor, detalle, destacado, simbolo }: { etiqueta: string; valor: string; detalle?: string; destacado?: boolean; simbolo?: string }) {
+// Las tres líneas tienen alto fijo para que calcen con los rótulos de PorTipologia.
+function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor: string; detalle?: string; destacado?: boolean }) {
   return (
     <div className={`rounded-lg px-3 py-2 ${destacado ? 'bg-acento-suave' : 'bg-slate-50'}`}>
-      <div className={`truncate text-xs font-medium ${destacado ? 'text-acento' : 'text-gris'}`}>{etiqueta}</div>
-      <div className={`text-2xl leading-tight font-bold tabular-nums ${destacado ? 'text-acento' : ''}`}>
-        {simbolo && <span className="mr-1 text-base font-medium opacity-60">{simbolo} =</span>}{valor}
-      </div>
-      {detalle && <div className="text-xs text-gris tabular-nums">{detalle}</div>}
+      <div className={`truncate text-xs leading-4 font-medium ${destacado ? 'text-acento' : 'text-gris'}`}>{etiqueta}</div>
+      <div className={`text-2xl leading-8 font-bold tabular-nums ${destacado ? 'text-acento' : ''}`}>{valor}</div>
+      {detalle && <div className="text-xs leading-4 text-gris tabular-nums">{detalle}</div>}
     </div>
   )
 }
 
-// Una columna por tipología y el total del edificio al final, destacado: promedio grande y mediana abajo.
+// Una columna por tipología y el total del edificio al final, destacado: promedio grande y mediana abajo, con los
+// rótulos en la primera columna.
 function PorTipologia({ filas, cifra }: { filas: PorTipo[]; cifra: (v: number) => string }) {
   if (!filas.length) return <p className="text-sm text-gris">Sin datos.</p>
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}>
+    <div className="grid gap-2" style={{ gridTemplateColumns: `auto repeat(${filas.length}, minmax(0, 1fr))` }}>
+      <div className="py-2 pr-1 text-xs text-gris">
+        <div className="h-4" />
+        <div className="flex h-8 items-center whitespace-nowrap">Promedio x̄</div>
+        <div className="h-4 leading-4 whitespace-nowrap">Mediana x̃</div>
+      </div>
       {filas.map((t) => {
         const total = t.tipo === 'Total edificio'
-        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} simbolo="x̄" valor={cifra(t.promedio)} detalle={`x̃ = ${cifra(t.mediana)}`} destacado={total} />
+        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={cifra(t.mediana)} destacado={total} />
       })}
     </div>
   )
