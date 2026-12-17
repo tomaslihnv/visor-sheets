@@ -44,7 +44,7 @@ describe('caracterización', () => {
 it('separa contratos con 1 y con 2+ estacionamientos', () => {
   const fila = (estac: string): Fila => ({ Destino: '-', Estatus: '1', 'Estac. ': estac })
   const k = indicadores([fila(' 1'), fila(' 2'), fila(' -'), fila(' 1')], [], [])
-  expect([k.pctEstac1, k.pctEstac2, k.estacPorDepto]).toEqual([50, 25, 1])
+  expect([k.pctEstac0, k.pctEstac1, k.pctEstac2, k.estacPorDepto]).toEqual([25, 50, 25, 1])
 })
 
 it('mediana de salario/arriendo por tipología, estudios primero', () => {

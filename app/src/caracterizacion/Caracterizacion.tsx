@@ -70,7 +70,8 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
               <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
             </Seccion>
             <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
+                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
                 <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
                 <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
                 <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
