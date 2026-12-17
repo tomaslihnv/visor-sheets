@@ -60,8 +60,10 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       <Tarjeta exportable titulo="Caracterización">
         {estatus.cargando || contratos.cargando ? <EsqueletoTabla filas={5} columnas={1} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <div className="grid gap-3">
-            <Indicador icono={AUTO} valor={`${kpi.pctEstac1}% 1 estac. | ${kpi.pctEstac2}% 2+`}
-              sub={kpi.estacPorDepto !== null ? `tiene estacionamiento · ${coma(kpi.estacPorDepto, 2)} estac. por depto.` : 'tiene estacionamiento'} />
+            <Indicador icono={AUTO} valor={`${kpi.pctEstac1}%`} sub="Tiene 1 estacionamiento" mas={[
+              [`${kpi.pctEstac2}%`, 'Tiene 2+ estacionamientos'],
+              [kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—', `Estacionamientos ocupados en ${kpi.contratos} contratos`],
+            ]} />
             <Indicador icono={PATA} valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} sub="tiene mascota" apagado={kpi.pctMascota === null} />
             <Indicador icono={PERSONAS} valor={kpi.personasPorHogar !== null ? `${coma(kpi.personasPorHogar)} persona por hogar` : '—'}
               sub={kpi.edadPromedio !== null ? `${kpi.edadPromedio} años promedio` : `${kpi.contratos} contratos activos`} apagado={kpi.personasPorHogar === null} />
@@ -133,13 +135,18 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
   )
 }
 
-function Indicador({ icono, valor, sub, apagado, acento }: { icono: ReactNode; valor: string; sub: string; apagado?: boolean; acento?: boolean }) {
+// `mas`: columnas extra (valor, texto) al lado, separadas por una línea.
+function Indicador({ icono, valor, sub, apagado, acento, mas = [] }: { icono: ReactNode; valor: string; sub: string; apagado?: boolean; acento?: boolean; mas?: [string, string][] }) {
   return (
     <div className="flex items-center gap-4 rounded-xl bg-slate-50 px-4 py-3">
       <div className={`h-8 w-8 shrink-0 ${apagado ? 'text-slate-300' : 'text-slate-600'}`}>{icono}</div>
-      <div>
-        <div className={`text-xl font-bold ${acento ? 'text-acento' : apagado ? 'text-slate-400' : ''}`}>{valor}</div>
-        <div className="text-sm text-gris">{sub}</div>
+      <div className="flex flex-1 divide-x divide-slate-300">
+        {[[valor, sub], ...mas].map(([v, t], i) => (
+          <div key={i} className={`flex-1 ${i ? 'pl-4' : ''} ${i < mas.length ? 'pr-4' : ''}`}>
+            <div className={`text-xl font-bold ${acento ? 'text-acento' : apagado ? 'text-slate-400' : ''}`}>{v}</div>
+            <div className="text-sm text-gris">{t}</div>
+          </div>
+        ))}
       </div>
     </div>
   )
