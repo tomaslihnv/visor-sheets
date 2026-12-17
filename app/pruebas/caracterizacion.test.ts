@@ -50,7 +50,10 @@ it('separa contratos con 1 y con 2+ estacionamientos', () => {
 it('mediana de salario/arriendo por tipología, estudios primero', () => {
   const u = (tipo: string, salarioArriendo: number | null) => ({ tipo, salarioArriendo })
   expect(salarioArriendoPorTipo([u('2D-2B', 5), u('1D-1B', 3), u('S', 2), u('1D-1B', 4), u('S', 6), u('S', 3), u('2D-2B', null)]))
-    .toEqual([{ tipo: 'S', mediana: 3 }, { tipo: '1D-1B', mediana: 3.5 }, { tipo: '2D-2B', mediana: 5 }])
+    .toEqual([
+      { tipo: 'S', promedio: 3.7, mediana: 3 }, { tipo: '1D-1B', promedio: 3.5, mediana: 3.5 }, { tipo: '2D-2B', promedio: 5, mediana: 5 },
+      { tipo: 'Total edificio', promedio: 3.8, mediana: 3.5 },
+    ])
 })
 
 it('personas por hogar por tipología, cruzando Depto. con Estatus actual', () => {
