@@ -5,6 +5,7 @@ import { useHoja } from '../../datos/hojas'
 import { Casilla, Mensaje, Tarjeta } from '../../ui/Tarjeta'
 import { EsqueletoGrafico } from '../../ui/Esqueleto'
 import { SelectorMes, SelectorRangoMeses, atajosDeRango } from '../../ui/SelectorMes'
+import { esMovil, ventanaMovil } from '../../ui/movil'
 import { mesActual, sumarMeses } from '../../datos/fechas'
 import { ejeX, ejeY, leyendaArriba } from '../../ui/graficos'
 import { evolucionArriendos, mesesDisponibles, opcionesPorDefecto, type Opciones, type PuntoEvolucion } from './datos'
@@ -21,7 +22,10 @@ export function EvolucionArriendos({ edificio }: { edificio: Edificio }) {
   const [etiquetas, setEtiquetas] = useState(true)
   const [presupuesto, setPresupuesto] = useState(false)
 
-  const base = useMemo(() => (filas ? opcionesPorDefecto(filas) : null), [filas])
+  const base = useMemo(() => {
+    const o = filas ? opcionesPorDefecto(filas) : null
+    return o && esMovil() ? { ...o, ...ventanaMovil(o) } : o
+  }, [filas])
   const meses = useMemo(() => (filas ? mesesDisponibles(filas) : []), [filas])
   const opciones: Opciones | null = base && { ...base, ...elegidas }
   const evolucion = useMemo(

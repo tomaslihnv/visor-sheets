@@ -8,6 +8,7 @@ import { COLORES, TINTA, colorMotivo, colorSerie } from '../../dominio/colores'
 import type { Etiqueta } from '../../laminas/etiquetas'
 import { Casilla, Mensaje, Tarjeta } from '../../ui/Tarjeta'
 import { EsqueletoGrafico } from '../../ui/Esqueleto'
+import { esMovil, ventanaMovil } from '../../ui/movil'
 import { ControlRango, Desplegable, type CifraFija, cifraArriba, cifraInterior, ejeX, ejeY, escala, etiquetasRecharts, leyendaArriba, nombreLeyenda } from '../../ui/graficos'
 import {
   analisisSalidas, antiguedad, desgloseSalidas, eventosEntrada, flujoContratos, mesesConDatos, mesesFirma, motivosSalida,
@@ -36,7 +37,7 @@ export function Cuerpo({ cargando, error, vacio, forma = 'barras', children }: {
 
 function useRango(meses: string[]) {
   const [elegido, setRango] = useState<Rango | null>(null)
-  const base = useMemo(() => rangoPorDefecto(meses), [meses])
+  const base = useMemo(() => { const r = rangoPorDefecto(meses); return esMovil() ? ventanaMovil(r) : r }, [meses])
   return [elegido ?? base, setRango] as const
 }
 
