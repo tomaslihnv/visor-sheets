@@ -26,7 +26,7 @@ function Metrica({ etiqueta, valor, detalle, cargando }: { etiqueta: string; val
       {cargando ? <Esqueleto className="mt-1 h-6 w-14" /> : (
         <p className="aparecer text-2xl leading-tight font-bold tabular-nums">
           {valor}
-          {detalle && <span className="ml-1.5 text-xs font-medium text-gris">{detalle}</span>}
+          {detalle && <span className="ml-1.5 text-xs whitespace-nowrap font-medium text-gris">{detalle}</span>}
         </p>
       )}
     </div>

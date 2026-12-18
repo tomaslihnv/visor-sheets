@@ -11,6 +11,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { Bloque, EsqueletoGrafico, EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { ALTO, ANCHO, ANCHO_ETIQUETA, SEPARACION } from '../stacking/Celda'
+import { useAjusteAlAncho } from '../stacking/StackingPlan'
 
 const ORDEN: (EstadoReparacion | 'sinDatos')[] = ['danado', 'revisar', 'proceso', 'reparado', 'sinDatos']
 const interior = { position: 'center' as const, style: { fontSize: 9, fontWeight: 700 }, formatter: (v: unknown) => (Number(v) > 0 ? String(v) : '') }
@@ -28,6 +29,7 @@ export function Reparaciones({ edificio }: { edificio: Edificio }) {
   const vencen = useMemo(() => (mes ? unidadesQueVencen(filasCon, mes) : null), [filasCon, mes])
   const meses = useMemo(() => vencimientosConReparaciones(filasRep, filasCon), [filasRep, filasCon])
   const detalle = useMemo(() => (mes ? detalleDelMes(filasRep, filasCon, mes) : []), [filasRep, filasCon, mes])
+  const { contenedor, contenido, zoom } = useAjusteAlAncho(true, String(rep.cargando))
 
   if (!edificio.hojas.includes('reparacion')) return <Mensaje>{edificio.nombre} todavía no tiene hoja de Reparación.</Mensaje>
   if ('error' in rep) return <Mensaje>No se pudo leer la hoja Reparación: {rep.error}</Mensaje>
@@ -50,8 +52,8 @@ export function Reparaciones({ edificio }: { edificio: Edificio }) {
             )
           })}
         </div>
-        <div className="-mx-5 overflow-x-auto px-5 pb-2">
-          <div className="w-max space-y-[2px]">
+        <div ref={contenedor} className="-mx-5 overflow-x-auto px-5 pb-2">
+          <div ref={contenido} className="w-max space-y-[2px]" style={{ zoom }}>
             {edificio.layout.pisos.map((piso) => {
               const porCol = new Map(piso.celdas.map((c) => [c.c, c.n]))
               return (
@@ -102,7 +104,7 @@ export function Reparaciones({ edificio }: { edificio: Edificio }) {
         </Tarjeta>
 
         <Tarjeta titulo="Detalle de unidades" subtitulo={mes ? `Contratos que vencen en ${etiquetaMesLarga(mes)}` : 'Elige un mes en el gráfico'}>
-          {con.cargando ? <EsqueletoTabla filas={6} columnas={5} /> : !mes ? <Mensaje>Haz clic en un mes del gráfico para ver el detalle.</Mensaje> : !detalle.length ? <Mensaje>Sin unidades con reparaciones registradas que venzan ese mes.</Mensaje> : (
+          {con.cargando ? <EsqueletoTabla filas={6} columnas={5} /> : !mes ? <p className="py-6 text-center text-sm text-gris">Haz clic en un mes del gráfico para ver el detalle.</p> : !detalle.length ? <Mensaje>Sin unidades con reparaciones registradas que venzan ese mes.</Mensaje> : (
             <div className="aparecer max-h-80 overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-white text-left text-xs text-gris">

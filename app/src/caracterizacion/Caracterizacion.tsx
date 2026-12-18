@@ -123,7 +123,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
 
       <Tarjeta exportable titulo="Arriendos vs stock total" subtitulo={`Neto de pilotos · velocidad sobre ${stock.meses} meses de arriendo`}>
         {estatus.cargando ? <EsqueletoTabla filas={6} columnas={5} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
                 <th className="py-2">Tipología</th><th className="text-right">Stock</th><th className="text-right">Firmas</th>
