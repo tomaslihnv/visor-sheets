@@ -238,3 +238,21 @@ export function nacionalidades(ea: Fila[]): Nacionalidad[] {
   }
   return [...por.values()].map((e) => ({ ...e, pct: Math.round((e.n / (c.length || 1)) * 100) })).sort((a, b) => b.n - a.n)
 }
+
+// % de los contratos vigentes de cada tipología que tiene al menos un estacionamiento, y el total del edificio.
+export interface EstacTipo { tipo: string; con: number; contratos: number; pct: number }
+export function estacPorTipo(ea: Fila[]): EstacTipo[] {
+  const por: Record<string, [number, number]> = {}
+  let con = 0, total = 0
+  for (const f of ea.filter(esContrato)) {
+    const tiene = (decimal(valor(f, 'Estac.', 'Estac. ', 'Estacionamiento')) || 0) > 0 ? 1 : 0
+    con += tiene; total++
+    const t = texto(f['Tipo'])
+    if (!t) continue
+    const e = (por[t] ??= [0, 0])
+    e[0] += tiene; e[1]++
+  }
+  if (!total) return []
+  const fila = (tipo: string, c: number, n: number) => ({ tipo, con: c, contratos: n, pct: Math.round((c / n) * 100) })
+  return [...Object.keys(por).sort(ordenTipos).map((t) => fila(t, ...por[t])), fila('Total edificio', con, total)]
+}
