@@ -316,9 +316,9 @@ export function GraficoMotivo({ edificio }: { edificio: Edificio }) {
     <Tarjeta exportable titulo="Motivo de salida (% de las salidas)"
       controles={<><ControlRango rango={rango} meses={meses} onChange={setRango} /><Desplegable etiqueta="Tipología" valor={tipologia} opciones={tipologiasDe(sal)} onChange={setTipologia} /><Desplegable etiqueta="Tipo" valor={tipo} opciones={tiposSalida(sal)} onChange={setTipo} todos="Todos" /><Casilla etiqueta="Etiquetas" valor={conEtiquetas} onChange={setEtiquetas} /></>}>
       <Cuerpo cargando={cargando} error={error} vacio={!filas.length && 'Sin salidas registradas en este período.'}>
-        <BarChart data={filas} layout="vertical" margin={{ top: 4, right: 52, bottom: 4, left: 8 }}>
+        <BarChart data={filas} layout="vertical" margin={{ top: 4, right: esMovil() ? 44 : 52, bottom: 4, left: esMovil() ? 0 : 8 }}>
           <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} {...ejeX} />
-          <YAxis type="category" dataKey="motivo" width={190} tick={{ fontSize: 13, fill: TINTA }} tickLine={false} axisLine={{ stroke: TINTA }} />
+          <YAxis type="category" dataKey="motivo" width={esMovil() ? 118 : 190} tick={{ fontSize: esMovil() ? 11 : 13, fill: TINTA }} tickLine={false} axisLine={{ stroke: TINTA }} />
           <Tooltip {...tooltip} formatter={(v, _n, item) => [`${v}% (${item.payload.n})`, 'Salidas']} />
           <Bar dataKey="pct" radius={[0, 4, 4, 0]} maxBarSize={26} isAnimationActive={false}>
             {filas.map((f) => <Cell key={f.motivo} fill={colorMotivo(f.motivo)} />)}

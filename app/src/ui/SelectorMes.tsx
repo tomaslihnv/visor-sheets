@@ -32,7 +32,7 @@ function Panel({ children }: { children: ReactNode }) {
     <Popover.Portal>
       {/* Sin foco automático en el primer atajo: con mouse se ve como un recuadro suelto. */}
       <Popover.Content align="start" sideOffset={6} collisionPadding={12} onOpenAutoFocus={(e) => e.preventDefault()}
-        className="z-50 w-[calc(100vw-24px)] overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-slate-200 outline-none sm:w-auto">
+        className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[calc(100vw-24px)] overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-slate-200 outline-none sm:w-auto">
         {children}
       </Popover.Content>
     </Popover.Portal>
@@ -41,7 +41,7 @@ function Panel({ children }: { children: ReactNode }) {
 
 function Atajos({ atajos, elegido, onElegir }: { atajos: Atajo[]; elegido: (a: Atajo) => boolean; onElegir: (a: Atajo) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 sm:w-56 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
+    <div className="flex flex-wrap gap-1 border-b border-slate-100 p-2 sm:w-56 sm:flex-nowrap sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
       {atajos.map((a) => (
         <button key={a.nombre} onClick={() => onElegir(a)}
           className={`flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-acento/40 ${elegido(a) ? 'bg-slate-100 font-medium text-oscuro' : 'text-gris hover:bg-slate-50'}`}>
@@ -92,15 +92,15 @@ function Flecha({ dir, onClick, disabled }: { dir: 'izq' | 'der'; onClick: () =>
 
 function Pie({ resumen, onCancelar, onActualizar, listo }: { resumen: string; onCancelar: () => void; onActualizar: () => void; listo: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
-      <div className="mr-auto">
+    <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-slate-100 bg-white px-4 py-3">
+      <div className="w-full sm:mr-auto sm:w-auto">
         <p className="text-sm font-medium text-oscuro">{resumen}</p>
         <p className="text-[11px] text-gris">Meses según la hoja de cada edificio</p>
       </div>
       <Popover.Close asChild>
-        <button onClick={onCancelar} className="rounded-lg border border-slate-300 px-4 py-1.5 text-sm font-medium text-oscuro hover:bg-slate-50">Cancelar</button>
+        <button onClick={onCancelar} className="flex-1 rounded-lg border border-slate-300 px-4 py-1.5 sm:flex-none text-sm font-medium text-oscuro hover:bg-slate-50">Cancelar</button>
       </Popover.Close>
-      <button onClick={onActualizar} disabled={!listo} className="rounded-lg bg-acento px-4 py-1.5 text-sm font-medium text-white hover:bg-acento-fuerte disabled:opacity-40">Actualizar</button>
+      <button onClick={onActualizar} disabled={!listo} className="flex-1 rounded-lg bg-acento px-4 py-1.5 sm:flex-none text-sm font-medium text-white hover:bg-acento-fuerte disabled:opacity-40">Actualizar</button>
     </div>
   )
 }
