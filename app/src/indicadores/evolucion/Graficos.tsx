@@ -8,6 +8,7 @@ import { COLORES, TINTA, colorMotivo, colorSerie } from '../../dominio/colores'
 import type { Etiqueta } from '../../laminas/etiquetas'
 import { Casilla, Mensaje, Tarjeta } from '../../ui/Tarjeta'
 import { EsqueletoGrafico } from '../../ui/Esqueleto'
+import { esMovil, ventanaMovil } from '../../ui/movil'
 import { ControlRango, Desplegable, type CifraFija, cifraArriba, cifraInterior, ejeX, ejeY, escala, etiquetasRecharts, leyendaArriba, nombreLeyenda } from '../../ui/graficos'
 import {
   analisisSalidas, antiguedad, desgloseSalidas, eventosEntrada, flujoContratos, mesesConDatos, mesesFirma, motivosSalida,
@@ -36,7 +37,7 @@ export function Cuerpo({ cargando, error, vacio, forma = 'barras', children }: {
 
 function useRango(meses: string[]) {
   const [elegido, setRango] = useState<Rango | null>(null)
-  const base = useMemo(() => rangoPorDefecto(meses), [meses])
+  const base = useMemo(() => { const r = rangoPorDefecto(meses); return esMovil() ? ventanaMovil(r) : r }, [meses])
   return [elegido ?? base, setRango] as const
 }
 
@@ -343,7 +344,7 @@ export function GraficoAntiguedad({ edificio }: { edificio: Edificio }) {
       controles={<><Desplegable etiqueta="Tipología" valor={tipo} opciones={tipos} onChange={setTipo} /><Casilla etiqueta="Etiquetas" valor={conEtiquetas} onChange={setEtiquetas} />{chip(`Perm. anual (>12m): ${a.anual}%`)}{chip(`Perm. semestral (>6m): ${a.semestral}%`)}</>}>
       <Cuerpo forma="dona" cargando={estatus.cargando} error={'error' in estatus ? estatus.error : undefined} vacio={!a.total && 'Sin contratos vigentes con fecha de firma.'}>
         <PieChart>
-          <Pie data={a.tramos} dataKey="n" nameKey="nombre" innerRadius="55%" outerRadius="85%" stroke="#fff" strokeWidth={2} isAnimationActive={false}
+          <Pie data={a.tramos} dataKey="n" nameKey="nombre" innerRadius={esMovil() ? '40%' : '55%'} outerRadius={esMovil() ? '62%' : '85%'} stroke="#fff" strokeWidth={2} isAnimationActive={false}
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             label={conEtiquetas ? ({ x, y, textAnchor, pct, n }: any) => (n ? <text x={x} y={y} textAnchor={textAnchor} dominantBaseline="central" fontSize={13} fontWeight={700} fill={TINTA}>{`${pct}% (${n})`}</text> : null) : false} labelLine={false}>
             {a.tramos.map((t) => <Cell key={t.nombre} fill={t.color} />)}

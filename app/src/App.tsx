@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
 import { saludo, nombreDe } from './ui/saludo'
 import { EDIFICIOS } from './edificios'
@@ -60,12 +60,20 @@ export function App({ usuario }: { usuario: User }) {
     return () => removeEventListener('hashchange', alCambiar)
   }, [])
 
+  // En el teléfono las barras de edificios y pestañas se desplazan de lado: la elegida queda siempre a la vista.
+  const edificiosNav = useRef<HTMLElement>(null)
+  const pestanasNav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    for (const [nav, sel] of [[edificiosNav, '[aria-pressed=true]'], [pestanasNav, '[aria-current=page]']] as const)
+      nav.current?.querySelector(sel)?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [id, pestana])
+
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-6">
           <span className="hidden text-sm font-bold tracking-widest text-burdeo sm:inline">INSITU</span>
-          <nav className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          <nav ref={edificiosNav} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)]">
             {EDIFICIOS.map((e) => (
               <button key={e.id} onClick={() => setId(e.id)} aria-pressed={e.id === id} className="shrink-0 rounded-full">
                 <Pildora e={e} activa={e.id === id} />
@@ -76,9 +84,9 @@ export function App({ usuario }: { usuario: User }) {
           <span className="hidden shrink-0 text-sm text-gris md:inline" title={usuario.email ?? undefined}>{bienvenida}</span>
           <button onClick={salir} className="shrink-0 text-xs font-medium text-gris hover:text-oscuro">Salir</button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 [scrollbar-width:none] sm:px-6">
+        <nav ref={pestanasNav} className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 [scrollbar-width:none] sm:px-6 max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)]">
           {PESTANAS.map((p) => (
-            <a key={p.id} href={'#' + p.id}
+            <a key={p.id} href={'#' + p.id} aria-current={pestana === p.id ? 'page' : undefined}
               className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${pestana === p.id ? 'border-acento text-acento' : 'border-transparent text-gris hover:text-oscuro'}`}>
               {p.nombre}
             </a>

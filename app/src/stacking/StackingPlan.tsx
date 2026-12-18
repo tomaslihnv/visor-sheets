@@ -28,7 +28,7 @@ function Interruptor({ activo, onClick, children }: { activo: boolean; onClick: 
 // lee (en el celular se desliza de lado) y más grande no aporta.
 // Sin oscilar: solo se vigila el contenedor (el plano cambia de tamaño con el propio zoom), el zoom se redondea
 // hacia abajo y solo se cambia si la diferencia se nota; `clave` fuerza una nueva medición cuando llegan datos.
-function useAjusteAlAncho(activo: boolean, clave: string) {
+export function useAjusteAlAncho(activo: boolean, clave: string) {
   const contenedor = useRef<HTMLDivElement>(null)
   const contenido = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)

@@ -79,3 +79,12 @@ it('% con estacionamiento por tipología', () => {
   expect(estacPorTipo([f('1D-1B', ' 1'), f('1D-1B', ' -'), f('S', ' -'), f('2D-2B', ' 2')]).map((t) => [t.tipo, t.con, t.contratos, t.pct]))
     .toEqual([['S', 0, 1, 0], ['1D-1B', 1, 2, 50], ['2D-2B', 1, 1, 100], ['Total edificio', 2, 4, 50]])
 })
+
+it('ventana de 12 meses para el teléfono', async () => {
+  const { ventanaMovil } = await import('../src/ui/movil')
+  const hoy = new Date(2026, 11, 18) // dic-26
+  expect(ventanaMovil({ desde: '2023-12', hasta: '2026-12' }, hoy)).toEqual({ desde: '2026-01', hasta: '2026-12' })
+  expect(ventanaMovil({ desde: '2026-10', hasta: '2029-10' }, hoy)).toEqual({ desde: '2026-10', hasta: '2027-09' })
+  expect(ventanaMovil({ desde: '2024-12', hasta: '2027-11' }, hoy)).toEqual({ desde: '2026-06', hasta: '2027-05' })
+  expect(ventanaMovil({ desde: '2026-11', hasta: '2026-12' }, hoy)).toEqual({ desde: '2026-11', hasta: '2026-12' })
+})

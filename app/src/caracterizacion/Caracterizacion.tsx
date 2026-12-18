@@ -9,6 +9,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
+import { esMovil } from '../ui/movil'
 import { composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
@@ -71,23 +72,24 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
               <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
             </Seccion>
             <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
-              <div className="grid grid-cols-4 gap-2">
-                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
-                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
-                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
-                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
-              </div>
               {estacTipos.length > 0 && (
                 <>
-                  <h4 className="mt-4 mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
-                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${estacTipos.length}, minmax(0, 1fr))` }}>
+                  <h4 className="mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
+                  <div className={`grid gap-2 ${columnas(estacTipos.length)}`}>
                     {estacTipos.map((t) => {
                       const total = t.tipo === 'Total edificio'
                       return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
                     })}
                   </div>
+                  <h4 className="mt-4 mb-2 text-xs text-gris">Por número de estacionamientos</h4>
                 </>
               )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
+                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
+                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
+                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
+              </div>
             </Seccion>
             <Seccion icono={BANDERA} titulo="Nacionalidad">
               <Nacionalidades paises={paises} />
@@ -121,7 +123,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
 
       <Tarjeta exportable titulo="Arriendos vs stock total" subtitulo={`Neto de pilotos · velocidad sobre ${stock.meses} meses de arriendo`}>
         {estatus.cargando ? <EsqueletoTabla filas={6} columnas={5} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
-          <table className="w-full text-sm">
+          <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
                 <th className="py-2">Tipología</th><th className="text-right">Stock</th><th className="text-right">Firmas</th>
@@ -146,7 +148,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   )
 }
 
-// Dona con la leyenda en lista a la derecha; el porcentaje va en las tajadas mayores a `minimo` %. Es función y no componente:
+// Dona con la leyenda en lista a la derecha (abajo en el teléfono, donde al lado aplasta la dona); el porcentaje va en las tajadas mayores a `minimo` %. Es función y no componente:
 // ResponsiveContainer le pasa el ancho y alto a su hijo directo, que tiene que ser el PieChart.
 function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: string[]; leyenda: (b: Barra) => string; minimo: number }) {
   return (
@@ -157,7 +159,8 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
         {datos.map((b, i) => <Cell key={b.nombre} fill={colores[i % colores.length]} />)}
       </Pie>
       <Tooltip {...tooltip} formatter={(v, n) => [`${v}`, n]} />
-      <Legend layout="vertical" align="right" verticalAlign="middle" iconType="square" iconSize={11} wrapperStyle={{ fontSize: 12, lineHeight: "20px", textAlign: "left" }}
+      <Legend {...(esMovil() ? { layout: 'horizontal', align: 'center', verticalAlign: 'bottom' } : { layout: 'vertical', align: 'right', verticalAlign: 'middle' })}
+        iconType="square" iconSize={11} wrapperStyle={{ fontSize: 12, lineHeight: '20px', textAlign: 'left' }}
         formatter={(n: string) => nombreLeyenda(leyenda(datos.find((b) => b.nombre === n)!))} />
     </PieChart>
   )
@@ -180,19 +183,22 @@ function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: 
 // Una cifra con su etiqueta arriba y un detalle abajo; `destacado` la pone sobre fondo de color (el total).
 function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor: string; detalle?: string; destacado?: boolean }) {
   return (
-    <div className={`rounded-lg px-3 py-2 ${destacado ? 'bg-acento-suave' : 'bg-slate-50'}`}>
+    <div className={`rounded-lg px-2.5 py-2 sm:px-3 ${destacado ? 'bg-acento-suave' : 'bg-slate-50'}`}>
       <div className={`truncate text-xs leading-4 font-medium ${destacado ? 'text-acento' : 'text-gris'}`}>{etiqueta}</div>
       <div className={`text-2xl leading-8 font-bold tabular-nums ${destacado ? 'text-acento' : ''}`}>{valor}</div>
-      {detalle && <div className="text-xs leading-4 text-gris tabular-nums">{detalle}</div>}
+      {detalle && <div className="text-xs leading-4 whitespace-nowrap text-gris tabular-nums">{detalle}</div>}
     </div>
   )
 }
+
+// Columnas de las filas de datos: hasta 3 en una línea; 4 o más, de a 2 en el teléfono (de 4 no caben las cifras).
+const columnas = (n: number) => (n <= 3 ? ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][n] : n === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-5')
 
 // Una columna por tipología y el total del edificio al final, destacado: el promedio grande y la mediana abajo.
 function PorTipologia({ filas, cifra }: { filas: PorTipo[]; cifra: (v: number) => string }) {
   if (!filas.length) return <p className="text-sm text-gris">Sin datos.</p>
   return (
-    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}>
+    <div className={`grid gap-2 ${columnas(filas.length)}`}>
       {filas.map((t) => {
         const total = t.tipo === 'Total edificio'
         return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={`mediana = ${cifra(t.mediana)}`} destacado={total} />
