@@ -2,7 +2,7 @@
 
 Visor de gestión de activos inmobiliarios para INSITU Irarrázaval, INSITU Echaurren e INSITU Tomás Moro. Aplicación web estática sin backend, desplegada en GitHub Pages.
 
-> **Versión nueva (React):** el código está en [`app/`](app/) (Vite + React + TypeScript + Tailwind + Recharts, láminas con pptxgenjs) y se publica compilado en la raíz del sitio. El visor anterior, con el que se escribió el resto de este documento, quedó en [`anterior/`](anterior/) y se publica en `/visor-sheets/anterior/`: ahí siguen las pestañas aún no migradas (Reparaciones y Caracterización).
+> **Versión nueva (React):** el código está en [`app/`](app/) (Vite + React + TypeScript + Tailwind + Recharts, láminas con pptxgenjs) y se publica compilado en la raíz del sitio. El visor anterior, con el que se escribió el resto de este documento, quedó en [`anterior/`](anterior/) y se publica en `/visor-sheets/anterior/`: Todas las pestañas ya están migradas a la versión nueva.
 
 **URL:** [tomaslihnv.github.io/visor-sheets](https://tomaslihnv.github.io/visor-sheets/)
 
@@ -104,6 +104,17 @@ Seis gráficos con filtros de fecha y tipología:
 ### Otras pestañas
 - **Estatus Actual** — tabla con cálculos de IPC, Canon CLP/UF/UF·m², días remanentes.
 - **Evolución de Arriendos**, **Estacionamientos**, **Bodegas**, **Vencimientos**, **Salidas** — tablas raw del CSV.
+
+### Caracterización (versión nueva)
+Perfil de los residentes con contrato vigente: composición del hogar, ocupación, estacionamientos, nacionalidad, mascota, personas por hogar y salario/arriendo por tipología, edad por tipología, sexo y la tabla **Arriendos vs stock total**. El código está en [`app/src/caracterizacion/`](app/src/caracterizacion/).
+
+**Velocidad de renta** (tabla Arriendos vs stock total) = contratos vigentes de la tipología ÷ meses desde el inicio de arriendo del edificio, contando el mes de inicio y el mes actual. El inicio no sale de las planillas: está fijo en `INICIO_ARRIENDO` ([`datos.ts`](app/src/caracterizacion/datos.ts)) y hay que cambiarlo a mano si se corrige.
+
+| Edificio | Inicio | Por qué |
+|---|---|---|
+| Echaurren | dic-2023 | Viene del visor anterior. |
+| Irarrázaval | feb-2024 | Viene del visor anterior. |
+| Tomás Moro | nov-2026 | Empezó a arrendar el 31-10-2026; contar octubre como un mes completo inflaría los meses, así que se cuenta desde noviembre. |
 
 ---
 
