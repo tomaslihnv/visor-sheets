@@ -141,7 +141,7 @@ export function sexoResidentes(ea: Fila[]): Barra[] {
 
 // ── Arriendos vs. stock por tipología ──
 // Inicio de arriendo de cada edificio: la velocidad de renta es firmas vigentes / meses desde ese mes.
-export const INICIO_ARRIENDO: Record<string, [number, number]> = { ech: [2023, 12], irr: [2024, 2], tm: [2026, 10] }
+export const INICIO_ARRIENDO: Record<string, [number, number]> = { ech: [2023, 12], irr: [2024, 2], tm: [2026, 11] } // TM partió el 31-10-2026: se cuenta desde noviembre
 export interface FilaStock { tipo: string; stock: number; firmas: number; ocupacion: number | null; velocidad: number | null }
 export function stockPorTipologia(ea: Fila[], edificio: string, hoy = new Date()): { filas: FilaStock[]; total: FilaStock; meses: number } {
   const stock: Record<string, number> = {}, firmas: Record<string, number> = {}
