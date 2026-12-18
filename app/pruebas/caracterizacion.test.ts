@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import Papa from 'papaparse'
-import { categoriaOcupacion, codigoPais, nacionalidades, composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia } from '../src/caracterizacion/datos'
+import { estacPorTipo, categoriaOcupacion, codigoPais, nacionalidades, composicionHogar, edadPorTipologia, indicadores, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia } from '../src/caracterizacion/datos'
 import type { Fila } from '../src/datos/hojas'
 
 const ea = Papa.parse<Fila>(readFileSync(new URL('./datos/ech_estatus.csv', import.meta.url), 'utf8').trim(), { header: true, skipEmptyLines: true }).data
@@ -72,4 +72,10 @@ it('nacionalidades con su código de país', () => {
   expect(['CHILE', 'Perú', 'PERU', 'Haiti', 'INGLATERRA', 'RUSIA', 'Venezuela', 'ALEMANIA', 'Brasil', 'Ruso/a', 'Chilena', 'ALEMANA', 'francesa', 'Marte'].map(codigoPais)).toEqual(['CL', 'PE', 'PE', 'HT', 'GB', 'RU', 'VE', 'DE', 'BR', 'RU', 'CL', 'DE', 'FR', null])
   const f = (n: string): Fila => ({ Destino: '-', Estatus: '1', Nacionalidad: n })
   expect(nacionalidades([f('CHILE'), f('Chile'), f('PERU'), f('-')]).map((p) => [p.pais, p.codigo, p.n, p.pct])).toEqual([['Chile', 'CL', 2, 50], ['Perú', 'PE', 1, 25]])
+})
+
+it('% con estacionamiento por tipología', () => {
+  const f = (Tipo: string, estac: string): Fila => ({ Destino: '-', Estatus: '1', Tipo, 'Estac. ': estac })
+  expect(estacPorTipo([f('1D-1B', ' 1'), f('1D-1B', ' -'), f('S', ' -'), f('2D-2B', ' 2')]).map((t) => [t.tipo, t.con, t.contratos, t.pct]))
+    .toEqual([['S', 0, 1, 0], ['1D-1B', 1, 2, 50], ['2D-2B', 1, 1, 100], ['Total edificio', 2, 4, 50]])
 })

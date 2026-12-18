@@ -9,7 +9,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
-import { composicionHogar, edadPorTipologia, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
+import { composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -34,6 +34,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const vigentes = useMemo(() => [...unidades.values()].filter((u) => u.categoria === 'contrato'), [unidades])
   const kpi = useMemo(() => indicadores(ea, filasC, vigentes.map((u) => u.salarioArriendo)), [ea, filasC, vigentes])
   const porTipo = useMemo(() => salarioArriendoPorTipo(vigentes), [vigentes])
+  const estacTipos = useMemo(() => estacPorTipo(ea), [ea])
   const paises = useMemo(() => nacionalidades(ea), [ea])
   const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
 
@@ -76,6 +77,17 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
                 <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
                 <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
               </div>
+              {estacTipos.length > 0 && (
+                <>
+                  <h4 className="mt-4 mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
+                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${estacTipos.length}, minmax(0, 1fr))` }}>
+                    {estacTipos.map((t) => {
+                      const total = t.tipo === 'Total edificio'
+                      return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
+                    })}
+                  </div>
+                </>
+              )}
             </Seccion>
             <Seccion icono={BANDERA} titulo="Nacionalidad">
               <Nacionalidades paises={paises} />
