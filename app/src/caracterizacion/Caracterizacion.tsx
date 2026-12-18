@@ -72,23 +72,24 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
               <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
             </Seccion>
             <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
-                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
-                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
-                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
-              </div>
               {estacTipos.length > 0 && (
                 <>
-                  <h4 className="mt-4 mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
+                  <h4 className="mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
                   <div className={`grid gap-2 ${columnas(estacTipos.length)}`}>
                     {estacTipos.map((t) => {
                       const total = t.tipo === 'Total edificio'
                       return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
                     })}
                   </div>
+                  <h4 className="mt-4 mb-2 text-xs text-gris">Por número de estacionamientos</h4>
                 </>
               )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
+                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
+                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
+                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
+              </div>
             </Seccion>
             <Seccion icono={BANDERA} titulo="Nacionalidad">
               <Nacionalidades paises={paises} />
