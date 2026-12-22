@@ -6,7 +6,9 @@ import { useHoja } from '../datos/hojas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { Desplegable } from '../ui/graficos'
-import { liquidaciones, morosidad, terminos, type Desglose } from './datos'
+import { SelectorRangoMeses, type Atajo } from '../ui/SelectorMes'
+import { clave, sumarMeses, type ClaveMes } from '../datos/fechas'
+import { liquidaciones, morosidad, rangoDisponible, terminos, type Desglose } from './datos'
 
 const pesos = (v: number) => (v ? `$ ${Math.round(v).toLocaleString('es-CL')}` : '—')
 const fecha = (d: Date | null) => (d ? d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')
@@ -29,16 +31,37 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
   const fin = useMemo(() => terminos('datos' in con ? con.datos : []), [con])
   // Vigentes: lo que se sigue cobrando. Incobrables: lo que PopEstate ya dio por perdido.
   const [mostrar, setMostrar] = useState('')
-  const m = useMemo(() => morosidad(liquidaciones('datos' in hoja ? hoja.datos : [])
-    .filter((l) => !mostrar || (mostrar === 'Incobrables') === /incobrable/i.test(l.estado))), [hoja, mostrar])
+  const liq = useMemo(() => liquidaciones('datos' in hoja ? hoja.datos : [])
+    .filter((l) => !mostrar || (mostrar === 'Incobrables') === /incobrable/i.test(l.estado)), [hoja, mostrar])
+  // Período: por defecto lo vencido hasta hoy; hacia adelante, los cobros ya generados que aún no vencen.
+  const hoy = new Date(), actual = clave(hoy.getFullYear(), hoy.getMonth())
+  const disp = useMemo(() => rangoDisponible(liq, hoy), [liq])
+  const min = disp.min, max = [disp.max, sumarMeses(actual, 3)].sort()[1] // al menos 3 meses hacia adelante
+  const [elegido, setElegido] = useState<{ desde: ClaveMes; hasta: ClaveMes } | null>(null)
+  const rango = elegido ?? { desde: min, hasta: actual }
+  const m = useMemo(() => morosidad(liq, new Date(), rango), [liq, rango.desde, rango.hasta])
+  const acotar = (x: ClaveMes) => (x < min ? min : x > max ? max : x)
+  const at = (nombre: string, d: ClaveMes, h: ClaveMes, grupo: string): Atajo => ({ nombre, desde: acotar(d), hasta: acotar(h), grupo })
+  const atajos = [
+    at('Todo lo vencido', min, actual, 'Hacia atrás'),
+    at('Este mes', actual, actual, 'Hacia atrás'),
+    at('Últimos 3 meses', sumarMeses(actual, -2), actual, 'Hacia atrás'),
+    at('Últimos 6 meses', sumarMeses(actual, -5), actual, 'Hacia atrás'),
+    at('Próximo mes', sumarMeses(actual, 1), sumarMeses(actual, 1), 'Hacia adelante'),
+    at('Próximos 3 meses', sumarMeses(actual, 1), sumarMeses(actual, 3), 'Hacia adelante'),
+    at('Todo (pasado y futuro)', min, max, 'Hacia adelante'),
+  ]
   const fija = 'sticky z-10 bg-white group-hover:bg-slate-50'
   const th = 'px-2 py-1.5 font-semibold whitespace-nowrap'
   const grupo = 'border-l border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-bold text-oscuro'
   return (
-    <Tarjeta titulo="Morosidad" subtitulo="Lo que cada cliente debe hoy, según el mes en que venció cada cobro (CLP). Cupón: arriendo, gasto común y otros cargos."
-      controles={<Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />}>
+    <Tarjeta titulo="Morosidad" controles={<>
+      <SelectorRangoMeses etiqueta="Vencimiento" desde={rango.desde} hasta={rango.hasta} min={min} max={max} atajos={atajos}
+        onChange={(desde, hasta) => setElegido({ desde, hasta })} />
+      <Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />
+    </>}>
       {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
-        : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable.' : 'Nadie tiene deuda.'}</Mensaje> : (
+        : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable en este período.' : 'Nadie tiene deuda en este período.'}</Mensaje> : (
           <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
             <table className="w-full text-[13px] tabular-nums">
               <thead className="text-[11px] text-gris">
