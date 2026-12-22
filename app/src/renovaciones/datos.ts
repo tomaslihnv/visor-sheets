@@ -39,7 +39,7 @@ export function atajosDias(hoy = new Date()): AtajoDias[] {
 // la respuesta del residente que el equipo anota en "Datos manuales" (I. Contratos, columna "Estado de renovación").
 export type EstadoRenovacion = 'sinRespuesta' | 'noContesta' | 'vaARenovar' | 'noVaARenovar' | 'renueva' | 'noRenueva' | 'salida' | 'otro'
 export const ESTADOS: Record<EstadoRenovacion, { nombre: string; color: string }> = {
-  sinRespuesta: { nombre: 'Sin gestión', color: COLORES.porDefinir },
+  sinRespuesta: { nombre: 'No se le ha preguntado', color: COLORES.porDefinir },
   noContesta: { nombre: 'No contesta', color: '#facc15' },
   vaARenovar: { nombre: 'Dice que renueva', color: '#86efac' },
   noVaARenovar: { nombre: 'Dice que no renueva', color: '#fdba74' },
@@ -117,11 +117,11 @@ export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, buscar: Busca
 export const plazo = (dias: number) => (dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias === -1 ? 'ayer' : dias > 0 ? `en ${dias} días` : `hace ${-dias} días`)
 
 // Cuadro por mes: estado (agrupado como lo pide el equipo) × tipología. "No renueva" junta lo que dijo el residente,
-// lo que ya pasó y las salidas anticipadas; "Sin gestión" son los que aún no tienen respuesta ni evento.
-export const GRUPOS = ['No contesta', 'No renueva', 'Renueva', 'Sin gestión'] as const
+// lo que ya pasó y las salidas anticipadas; "No se le ha preguntado" son los que aún no tienen respuesta ni evento.
+export const GRUPOS = ['No contesta', 'No renueva', 'Renueva', 'No se le ha preguntado'] as const
 const GRUPO: Record<EstadoRenovacion, (typeof GRUPOS)[number]> = {
   noContesta: 'No contesta', noVaARenovar: 'No renueva', noRenueva: 'No renueva', salida: 'No renueva',
-  vaARenovar: 'Renueva', renueva: 'Renueva', sinRespuesta: 'Sin gestión', otro: 'Sin gestión',
+  vaARenovar: 'Renueva', renueva: 'Renueva', sinRespuesta: 'No se le ha preguntado', otro: 'No se le ha preguntado',
 }
 export interface FilaResumen { nombre: string; n: number[]; total: number }
 export interface ResumenMes { mes: ClaveMes; etiqueta: string; filas: FilaResumen[] } // la última fila es el total
@@ -140,5 +140,28 @@ export function resumenPorMes(filas: Renovacion[]): { tipos: string[]; meses: Re
       }
       return { mes, etiqueta: etiquetaMesLarga(mes), filas: [...GRUPOS.map((g) => fila(g, (r) => GRUPO[r.estado] === g)), fila('Total', () => true)] }
     }),
+  }
+}
+
+// Cifras de cierre de una renovación (las mismas fórmulas de la planilla "Cierres Semanales Renovaciones").
+// Lo "nuevo" solo existe si PopEstate ya tiene el contrato renovado. null = no se puede calcular.
+export interface Cifras {
+  canonUF: number | null; canonNuevoUFm2: number | null; aumentoCanon: number | null
+  ggccUF: number | null; ggccNuevoUF: number | null; ggccUFm2: number | null; aumentoGGCC: number | null; aumentoTotal: number | null
+}
+export function cifras(r: Renovacion, m2: number | null, uf: number | null): Cifras {
+  const div = (a: number | null, b: number | null) => (a !== null && b ? a / b : null)
+  const sube = (nuevo: number | null, antes: number | null) => (nuevo !== null && antes ? nuevo / antes - 1 : null)
+  const ggccNuevoUF = div(r.ggccNueva, uf)
+  return {
+    canonUF: div(r.renta, uf),
+    canonNuevoUFm2: div(div(r.rentaNueva, uf), m2),
+    aumentoCanon: sube(r.rentaNueva, r.renta),
+    ggccUF: div(r.ggcc, uf),
+    ggccNuevoUF,
+    ggccUFm2: div(ggccNuevoUF, m2),
+    aumentoGGCC: sube(r.ggccNueva, r.ggcc),
+    aumentoTotal: r.ggcc !== null && r.ggccNueva !== null && r.renta !== null && r.rentaNueva !== null
+      ? sube(r.rentaNueva + r.ggccNueva, r.renta + r.ggcc) : sube(r.rentaNueva, r.renta),
   }
 }
