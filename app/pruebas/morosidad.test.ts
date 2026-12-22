@@ -63,3 +63,19 @@ describe('morosidad por período', () => {
     expect(fut.clientes.map((c) => [c.depto, c.total.total])).toEqual([['101', 520000], ['202', 400000]])
   })
 })
+
+describe('morosidad con pagados', () => {
+  const hoy = new Date(2026, 11, 22)
+  const liq = liquidaciones([
+    fila('A-1', '101', '05/08/2026', '20/08/2026', 515000, 'Pagada Atrasada', 15000), // pagada con interés
+    fila('A-1', '101', '05/11/2026', '', 500000),
+    fila('B-2', '202', '05/09/2026', '30/12/2026', 400000), // se paga después de hoy: sigue impaga
+  ])
+  it('sin pagados ignora lo ya pagado; con pagados lo suma y abre el rango hacia atrás', () => {
+    expect(rangoDisponible(liq, hoy).min).toBe('2026-09')
+    expect(rangoDisponible(liq, hoy, true).min).toBe('2026-08')
+    expect(morosidad(liq, hoy, { desde: '2026-08', hasta: '2026-12' }).total.interes).toBe(0)
+    const con = morosidad(liq, hoy, { desde: '2026-08', hasta: '2026-12' }, true)
+    expect(con.total).toEqual({ cupon: 1400000, servicios: 0, interes: 15000, total: 1415000 })
+  })
+})
