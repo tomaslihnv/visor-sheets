@@ -26,7 +26,7 @@ function Celdas({ d, fuerte, pie, meses }: { d: Desglose; fuerte?: boolean; pie?
     const v = valor(d), total = nombre === 'Total'
     return (
       <td key={nombre} className={`px-2 py-1.5 text-right whitespace-nowrap ${i === 0 ? 'border-l border-slate-200' : ''}
-        ${!v ? 'text-slate-300' : pie ? '' : total ? (fuerte ? 'font-bold text-red-700' : 'font-semibold') : 'text-gris'}`}>{pesos(v)}</td>
+        ${!v ? 'text-slate-300' : pie ? '' : total ? (fuerte ? 'font-bold text-red-700' : 'font-semibold') : nombre === 'Canon + servicios' ? 'font-semibold' : 'text-gris'}`}>{pesos(v)}</td>
     )
   })}
   {meses !== undefined && <>
