@@ -72,15 +72,15 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
     </>}>
       {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
         : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable en este período.' : 'Nadie tiene deuda en este período.'}</Mensaje> : (
-          <div className="overflow-x-auto">
+          <div className="max-h-[calc(100vh-11rem)] overflow-auto">
             <table className="w-full text-[13px] tabular-nums">
-              <thead className="text-[11px] text-gris">
+              <thead className="sticky top-0 z-20 bg-white text-[11px] text-gris shadow-[inset_0_-1px_0_0_#e2e8f0]">
                 <tr>
                   <th className={`${fija} left-0`} /><th colSpan={4} />
                   {m.meses.map((x) => <th key={x.mes} colSpan={4} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
                   <th colSpan={4} className={`${grupo} bg-slate-100`}>Total</th>
                 </tr>
-                <tr className="border-b border-slate-200 uppercase">
+                <tr className="uppercase">
                   <th className={`${th} ${fija} left-0 pl-0 text-left`}>Unidad</th>
                   <th className={`${th} text-left`}>Titular</th>
                   <th className={`${th} text-left`}>Folio</th>
