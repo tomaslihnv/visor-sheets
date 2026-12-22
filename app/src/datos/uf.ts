@@ -36,7 +36,30 @@ export async function valorUF(fecha: string): Promise<number | null> {
   }
 }
 
+// Todo un año en una consulta (/api/uf/aaaa): con muchas fechas, cientos de consultas sueltas se caen por timeout.
+// Cada día queda en caché. Las fechas que el año no trae (o si falla) se piden de a una.
+async function anio(a: string): Promise<Map<string, number>> {
+  const dias = new Map<string, number>()
+  try {
+    const r = await fetch(`https://mindicador.cl/api/uf/${a}`, { signal: AbortSignal.timeout(30000) })
+    // "fecha" es la medianoche de Chile en UTC (T03:00Z o T04:00Z): los 10 primeros caracteres son el día chileno.
+    for (const { fecha, valor } of ((await r.json())?.serie ?? []) as { fecha: string; valor: number }[]) {
+      const [y, m, d] = fecha.slice(0, 10).split('-')
+      if (valor) dias.set(`${d}-${m}-${y}`, valor)
+    }
+    await Promise.all([...dias].map(([k, v]) => guardar(k, v)))
+  } catch { /* se piden de a una */ }
+  return dias
+}
+
 export async function valoresUF(fechas: string[]): Promise<Record<string, number | null>> {
   const unicas = [...new Set(fechas)]
-  return Object.fromEntries(await Promise.all(unicas.map(async (f) => [f, await valorUF(f)] as const)))
+  const out: Record<string, number | null> = Object.fromEntries(await Promise.all(unicas.map(async (f) => [f, (await leer(f)) ?? null] as const)))
+  const faltan = unicas.filter((f) => !out[f])
+  if (faltan.length > 2) {
+    const anios = await Promise.all([...new Set(faltan.map((f) => f.slice(6)))].map(anio))
+    for (const f of faltan) out[f] = anios.find((m) => m.has(f))?.get(f) ?? null
+  }
+  await Promise.all(unicas.filter((f) => !out[f]).map(async (f) => { out[f] = await valorUF(f) }))
+  return out
 }
