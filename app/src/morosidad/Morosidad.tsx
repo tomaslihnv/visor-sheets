@@ -1,6 +1,7 @@
 // Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en cupón, servicios
 // e interés, con el total del cliente a la derecha y los totales por columna abajo.
 import { Fragment, useMemo, useState } from 'react'
+import { BotonExcel } from '../ui/BotonExcel'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
@@ -51,7 +52,9 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
     at('Próximos 3 meses', sumarMeses(actual, 1), sumarMeses(actual, 3), 'Hacia adelante'),
     at('Todo (pasado y futuro)', min, max, 'Hacia adelante'),
   ]
-  const fija = 'sticky z-10 bg-white group-hover:bg-slate-50'
+  // Columna fija: la zona que se desliza empieza en el borde de la tabla (sin margen interno), así nada asoma a su
+  // izquierda; la línea gris la separa de lo que se desliza.
+  const fija = 'sticky z-10 bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_0_#e2e8f0]'
   const th = 'px-2 py-1.5 font-semibold whitespace-nowrap'
   const grupo = 'border-l border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-bold text-oscuro'
   return (
@@ -59,14 +62,19 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
       <SelectorRangoMeses etiqueta="Vencimiento" desde={rango.desde} hasta={rango.hasta} min={min} max={max} atajos={atajos}
         onChange={(desde, hasta) => setElegido({ desde, hasta })} />
       <Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />
+      <BotonExcel deshabilitado={!m.clientes.length} bajar={async () => {
+        const { descargarMorosidad } = await import('./excel')
+        await descargarMorosidad(m, { edificio: edificio.nombre, terminos: fin },
+          `Morosidad ${edificio.corto} ${rango.desde} a ${rango.hasta}${mostrar ? ` (${mostrar})` : ''}.xlsx`)
+      }} />
     </>}>
       {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
         : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable en este período.' : 'Nadie tiene deuda en este período.'}</Mensaje> : (
-          <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
+          <div className="overflow-x-auto">
             <table className="w-full text-[13px] tabular-nums">
               <thead className="text-[11px] text-gris">
                 <tr>
-                  <th colSpan={5} className={`${fija} left-0`} />
+                  <th className={`${fija} left-0`} /><th colSpan={4} />
                   {m.meses.map((x) => <th key={x.mes} colSpan={4} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
                   <th colSpan={4} className={`${grupo} bg-slate-100`}>Total</th>
                 </tr>
