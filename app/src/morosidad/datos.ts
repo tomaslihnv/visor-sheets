@@ -37,6 +37,9 @@ export interface Cliente {
 }
 export interface Morosidad { meses: { mes: ClaveMes; etiqueta: string }[]; clientes: Cliente[]; totales: Desglose[]; total: Desglose }
 
+// Meses con algo adeudado (dentro del período elegido).
+export const mesesAdeudados = (meses: Desglose[]) => meses.filter((d) => d.total).length
+
 const mesDe = (d: Date) => clave(d.getFullYear(), d.getMonth())
 
 // Impaga hoy (sin fecha de pago, o pagada después de hoy). Hasta el mes actual cuenta solo lo ya vencido (morosidad);

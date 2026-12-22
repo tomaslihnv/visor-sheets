@@ -1,5 +1,5 @@
-// Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en cupón, servicios
-// e interés, con el total del cliente a la derecha y los totales por columna abajo.
+// Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en canon + servicios
+// e interés, con el total del cliente a la derecha (más meses adeudados y promedio por mes) y los totales abajo.
 import { Fragment, useMemo, useState } from 'react'
 import { BotonExcel } from '../ui/BotonExcel'
 import type { Edificio } from '../edificios'
@@ -9,22 +9,29 @@ import { EsqueletoTabla } from '../ui/Esqueleto'
 import { Desplegable } from '../ui/graficos'
 import { SelectorRangoMeses, type Atajo } from '../ui/SelectorMes'
 import { clave, sumarMeses, type ClaveMes } from '../datos/fechas'
-import { liquidaciones, morosidad, rangoDisponible, terminos, type Desglose } from './datos'
+import { liquidaciones, mesesAdeudados, morosidad, rangoDisponible, terminos, type Desglose } from './datos'
 
 const pesos = (v: number) => (v ? `$ ${Math.round(v).toLocaleString('es-CL')}` : '—')
 const fecha = (d: Date | null) => (d ? d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')
-const PARTES = [['cupon', 'Cupón'], ['servicios', 'Servicios'], ['interes', 'Interés'], ['total', 'Total']] as const
+// Canon + servicios: arriendo, gasto común, otros cargos y servicios (todo menos el interés).
+const PARTES = [['Canon + servicios', (d: Desglose) => d.total - d.interes], ['Interés', (d: Desglose) => d.interes], ['Total', (d: Desglose) => d.total]] as const
 
-// Cuatro celdas de un mes (o del total). La primera lleva borde a la izquierda para separar los grupos.
-function Celdas({ d, fuerte, pie }: { d: Desglose; fuerte?: boolean; pie?: boolean }) {
-  return PARTES.map(([k], i) => {
-    const v = d[k], total = k === 'total'
+// Celdas de un mes (o del total). La primera lleva borde a la izquierda para separar los grupos. El total del
+// cliente suma dos: cantidad de meses adeudados y total / meses.
+function Celdas({ d, fuerte, pie, meses }: { d: Desglose; fuerte?: boolean; pie?: boolean; meses?: number }) {
+  return <>{PARTES.map(([nombre, valor], i) => {
+    const v = valor(d), total = nombre === 'Total'
     return (
-      <td key={k} className={`px-2 py-1.5 text-right whitespace-nowrap ${i === 0 ? 'border-l border-slate-200' : ''}
+      <td key={nombre} className={`px-2 py-1.5 text-right whitespace-nowrap ${i === 0 ? 'border-l border-slate-200' : ''}
         ${!v ? 'text-slate-300' : pie ? '' : total ? (fuerte ? 'font-bold text-red-700' : 'font-semibold') : 'text-gris'}`}>{pesos(v)}</td>
     )
-  })
+  })}
+  {meses !== undefined && <>
+    <td className={`px-2 py-1.5 text-right ${pie ? '' : 'font-semibold'}`}>{meses || '—'}</td>
+    <td className={`px-2 py-1.5 text-right whitespace-nowrap ${pie ? '' : 'text-gris'}`}>{pesos(meses ? d.total / meses : 0)}</td>
+  </>}</>
 }
+const EXTRA = ['Meses adeudados', 'Total / mes']
 
 export function Morosidad({ edificio }: { edificio: Edificio }) {
   const hoja = useHoja(edificio, 'morosidad')
@@ -77,8 +84,8 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
               <thead className="sticky top-0 z-20 bg-white text-[11px] text-gris shadow-[inset_0_-1px_0_0_#e2e8f0]">
                 <tr>
                   <th className={`${fija} left-0`} /><th colSpan={4} />
-                  {m.meses.map((x) => <th key={x.mes} colSpan={4} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
-                  <th colSpan={4} className={`${grupo} bg-slate-100`}>Total</th>
+                  {m.meses.map((x) => <th key={x.mes} colSpan={3} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
+                  <th colSpan={5} className={`${grupo} bg-slate-100`}>Total</th>
                 </tr>
                 <tr className="uppercase">
                   <th className={`${th} ${fija} left-0 pl-0 text-left`}>Unidad</th>
@@ -87,8 +94,9 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
                   <th className={`${th} text-left`}>Término estimado</th>
                   <th className={`${th} text-left`}>Término real</th>
                   {[...m.meses.map((x) => x.mes), 'total'].map((g) => (
-                    <Fragment key={g}>{PARTES.map(([k, nombre], i) => <th key={k} className={`${th} text-right ${i === 0 ? 'border-l border-slate-200' : ''}`}>{nombre}</th>)}</Fragment>
+                    <Fragment key={g}>{PARTES.map(([nombre], i) => <th key={nombre} className={`${th} text-right ${i === 0 ? 'border-l border-slate-200' : ''}`}>{nombre}</th>)}</Fragment>
                   ))}
+                  {EXTRA.map((nombre) => <th key={nombre} className={`${th} text-right`}>{nombre}</th>)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -103,7 +111,7 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
                     <td className="px-2 py-1.5 whitespace-nowrap text-gris">{fecha(fin.get(c.folio)?.estimado ?? null)}</td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-gris">{fecha(fin.get(c.folio)?.real ?? null)}</td>
                     {c.meses.map((d, i) => <Celdas key={i} d={d} />)}
-                    <Celdas d={c.total} fuerte />
+                    <Celdas d={c.total} fuerte meses={mesesAdeudados(c.meses)} />
                   </tr>
                 ))}
               </tbody>
@@ -112,7 +120,7 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
                   <td className={`${fija} left-0 py-2 pr-2`}>Total</td>
                   <td className="px-2 py-2 font-normal text-gris" colSpan={4}>{m.clientes.length} {m.clientes.length === 1 ? 'cliente' : 'clientes'}</td>
                   {m.totales.map((d, i) => <Celdas key={i} d={d} pie />)}
-                  <Celdas d={m.total} pie />
+                  <Celdas d={m.total} pie meses={m.clientes.reduce((s, c) => s + mesesAdeudados(c.meses), 0)} />
                 </tr>
               </tfoot>
             </table>
