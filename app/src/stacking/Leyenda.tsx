@@ -38,16 +38,18 @@ function Ocupacion({ titulo, arrendadas, total, cargando }: { titulo: string; ar
   const p = total ? arrendadas / total : 0
   return (
     <div className="min-w-32 flex-1 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-slate-200">
-      <p className="text-xs font-semibold text-oscuro">{titulo}</p>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-xs font-semibold text-oscuro">{titulo}</p>
+        {!cargando && <p className="text-[11px] text-gris tabular-nums">{arrendadas} de {total}</p>}
+      </div>
       {cargando ? <Esqueleto className="mt-1.5 h-6 w-12" /> : <p className="aparecer text-2xl leading-tight font-bold tabular-nums">{Math.round(p * 100)}%</p>}
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
         <div className="h-full rounded-full bg-acento transition-[width] duration-700 ease-out" style={{ width: cargando ? 0 : `${Math.max(p * 100, p > 0 ? 2 : 0)}%` }} />
       </div>
       {!cargando && (
-        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 text-[11px] whitespace-nowrap tabular-nums">
-          <span className="text-gris">{arrendadas} de {total} ocupados</span>
-          <span className={total - arrendadas ? 'font-semibold text-oscuro' : 'text-gris'}>{total - arrendadas} {total - arrendadas === 1 ? 'disponible' : 'disponibles'}</span>
-        </div>
+        <p className={`mt-1.5 text-[11px] tabular-nums ${total - arrendadas ? 'font-semibold text-oscuro' : 'text-gris'}`}>
+          {total - arrendadas} {total - arrendadas === 1 ? 'disponible' : 'disponibles'}
+        </p>
       )}
     </div>
   )
