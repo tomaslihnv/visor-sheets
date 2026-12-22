@@ -37,18 +37,32 @@ export interface Cliente {
 }
 export interface Morosidad { meses: { mes: ClaveMes; etiqueta: string }[]; clientes: Cliente[]; totales: Desglose[]; total: Desglose }
 
-// Impaga hoy: vencida y sin fecha de pago (o pagada después de hoy, si la fecha viene adelantada).
-export function morosidad(liq: Liquidacion[], hoy = new Date()): Morosidad {
-  const corte = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
-  const impagas = liq.filter((l) => l.vence <= corte && (!l.pago || l.pago > corte))
-  if (!impagas.length) return { meses: [], clientes: [], totales: [], total: cero() }
-  const primero = impagas.reduce((a, l) => (l.vence < a ? l.vence : a), impagas[0].vence)
-  const meses = mesesEntre({ desde: clave(primero.getFullYear(), primero.getMonth()), hasta: clave(hoy.getFullYear(), hoy.getMonth()) })
+const mesDe = (d: Date) => clave(d.getFullYear(), d.getMonth())
+
+// Impaga hoy (sin fecha de pago, o pagada después de hoy). Hasta el mes actual cuenta solo lo ya vencido (morosidad);
+// los meses siguientes muestran los cobros ya generados que aún no vencen (por cobrar).
+export function impagas(liq: Liquidacion[], hoy = new Date()): Liquidacion[] {
+  const corte = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()), actual = mesDe(hoy)
+  return liq.filter((l) => (!l.pago || l.pago > corte) && (l.vence <= corte || mesDe(l.vence) > actual))
+}
+
+// Meses con algo impago: del primero al último (puede pasar del mes actual).
+export function rangoDisponible(liq: Liquidacion[], hoy = new Date()): { min: ClaveMes; max: ClaveMes } {
+  const meses = impagas(liq, hoy).map((l) => mesDe(l.vence)).concat(mesDe(hoy)).sort()
+  return { min: meses[0], max: meses[meses.length - 1] }
+}
+
+// Por defecto, de lo más antiguo impago hasta el mes actual.
+export function morosidad(liq: Liquidacion[], hoy = new Date(), rango?: { desde: ClaveMes; hasta: ClaveMes }): Morosidad {
+  const { desde, hasta } = rango ?? { desde: rangoDisponible(liq, hoy).min, hasta: mesDe(hoy) }
+  const enRango = impagas(liq, hoy).filter((l) => mesDe(l.vence) >= desde && mesDe(l.vence) <= hasta)
+  if (!enRango.length) return { meses: [], clientes: [], totales: [], total: cero() }
+  const meses = mesesEntre({ desde, hasta })
   const porContrato = new Map<string, Liquidacion[]>()
-  for (const l of impagas) porContrato.set(l.folio, [...(porContrato.get(l.folio) ?? []), l])
+  for (const l of enRango) porContrato.set(l.folio, [...(porContrato.get(l.folio) ?? []), l])
   const clientes: Cliente[] = [...porContrato].map(([folio, ls]) => {
     const porMes = meses.map(cero), total = cero()
-    for (const l of ls) { const d = desglose(l); sumar(porMes[meses.indexOf(clave(l.vence.getFullYear(), l.vence.getMonth()))], d); sumar(total, d) }
+    for (const l of ls) { const d = desglose(l); sumar(porMes[meses.indexOf(mesDe(l.vence))], d); sumar(total, d) }
     return { folio, depto: ls[0].depto, titular: ls[0].titular, inicio: ls[0].inicio, meses: porMes, total, incobrable: ls.some((l) => /incobrable/i.test(l.estado)) }
   })
   clientes.sort((a, b) => b.total.total - a.total.total || a.depto.localeCompare(b.depto, 'es', { numeric: true }))

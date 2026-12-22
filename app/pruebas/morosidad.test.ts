@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { liquidaciones, morosidad } from '../src/morosidad/datos'
+import { liquidaciones, morosidad, rangoDisponible } from '../src/morosidad/datos'
 
 const fila = (folio: string, depto: string, vence: string, pago: string, monto: number, estado = 'Moroso', interes = 0, servicios = 0) => ({
   'Folio contrato': folio, 'Depto.': depto, Titular: `Titular ${depto}`, 'F. Inicio': '01/07/2026', 'Folio liquidación': '1',
@@ -42,5 +42,24 @@ describe('terminos', () => {
     ])
     expect(t.get('EIR-1')).toEqual({ estimado: new Date(2027, 5, 30), real: null })
     expect(t.get('EIR-2')).toEqual({ estimado: new Date(2026, 11, 31), real: new Date(2026, 10, 15) })
+  })
+})
+
+describe('morosidad por período', () => {
+  const hoy = new Date(2026, 11, 22)
+  const liq = liquidaciones([
+    fila('A-1', '101', '05/11/2026', '', 500000),
+    fila('A-1', '101', '28/12/2026', '', 500000, 'Pendiente'), // mes actual, aún no vence: no es morosidad
+    fila('A-1', '101', '05/01/2027', '', 520000, 'Pendiente'), // futuro: por cobrar
+    fila('B-2', '202', '05/02/2027', '', 400000, 'Pendiente'),
+  ])
+  it('rango disponible incluye los meses futuros con cobros generados', () => {
+    expect(rangoDisponible(liq, hoy)).toEqual({ min: '2026-11', max: '2027-02' })
+  })
+  it('por defecto hasta el mes actual; hacia adelante muestra lo por cobrar', () => {
+    expect(morosidad(liq, hoy).total.total).toBe(500000)
+    const fut = morosidad(liq, hoy, { desde: '2027-01', hasta: '2027-02' })
+    expect(fut.meses.map((x) => x.mes)).toEqual(['2027-01', '2027-02'])
+    expect(fut.clientes.map((c) => [c.depto, c.total.total])).toEqual([['101', 520000], ['202', 400000]])
   })
 })
