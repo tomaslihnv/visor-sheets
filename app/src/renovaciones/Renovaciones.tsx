@@ -10,6 +10,7 @@ import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { SelectorDias } from '../ui/SelectorMes'
 import { Desplegable } from '../ui/graficos'
+import { BotonExcel } from '../ui/BotonExcel'
 import { tipologiasDe } from '../indicadores/evolucion/datos'
 import { ESTADOS, atajosDias, cifras, iso, buscadorContratos, plazo, renovaciones, resumenPorMes, type EstadoRenovacion, type FilaResumen, type Renovacion } from './datos'
 
@@ -51,14 +52,10 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
       return { k, desde, hasta, n, nombre: new Date(hoy.getFullYear(), hoy.getMonth() + k, 1).toLocaleDateString('es-CL', { month: 'long' }) }
     })
   }, [filasVenc, tipologia])
-  const [bajando, setBajando] = useState(false)
   const bajar = async () => {
-    setBajando(true)
-    try {
-      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
-      await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf: valor },
-        `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
-    } finally { setBajando(false) }
+    const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
+    await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf: valor },
+      `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
   }
   const filas = filtro ? todas.filter((r) => r.estado === filtro) : todas
   const conteo = new Map<EstadoRenovacion, number>()
@@ -73,11 +70,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
       <Desplegable etiqueta="Tipología" valor={tipologia} opciones={tipologiasDe(filasVenc)} onChange={setTipologia} />
       <Desplegable etiqueta="Estado" todos={`Todos · ${todas.length}`} valor={filtro ? etiquetaEstado(filtro) : ''}
         opciones={presentes.map(etiquetaEstado)} onChange={(v) => setFiltro(presentes.find((e) => etiquetaEstado(e) === v) ?? null)} />
-      <button onClick={bajar} disabled={!filas.length || bajando || con.cargando || ea.cargando}
-        className="flex items-center gap-1.5 rounded-lg bg-oscuro px-3 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-40">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
-        {bajando ? 'Preparando…' : 'Descargar Excel'}
-      </button>
+      <BotonExcel bajar={bajar} deshabilitado={!filas.length || con.cargando || ea.cargando} />
     </>
   )
 
@@ -203,13 +196,15 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
   const porc = (v: number | null, negrita = false) => (
     <td className={`px-1.5 py-1.5 text-right whitespace-nowrap ${negrita ? 'font-bold' : 'font-semibold'} ${v === null ? 'text-slate-300' : v > 0 ? 'text-emerald-700' : v < 0 ? 'text-red-700' : 'text-gris'}`}>{v === null ? '—' : pct(v)}</td>
   )
-  const fija = 'sticky z-10 bg-white group-hover:bg-slate-50'
+  // Columnas fijas: la zona que se desliza empieza en el borde de la tabla (sin margen interno), así nada asoma a su
+  // izquierda; la segunda lleva la línea que las separa de lo que se desliza.
+  const fija = 'sticky z-10 bg-white group-hover:bg-slate-50', divide = 'shadow-[inset_-1px_0_0_0_#e2e8f0]'
   return (
-    <div className="-mx-5 overflow-x-auto px-5 max-sm:hidden sm:-mx-6 sm:px-6">
+    <div className="overflow-x-auto max-sm:hidden">
       <table className="w-full text-[13px] tabular-nums">
         <thead className="text-[11px] text-gris">
           <tr>
-            <th colSpan={6} className={`${fija} left-0`} />
+            <th colSpan={2} className={`${fija} left-0`} /><th colSpan={4} />
             <th colSpan={5} className={grupo}>Canon <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
             <th colSpan={6} className={grupo}>GGCC <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
@@ -217,7 +212,7 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
           </tr>
           <tr className="border-b border-slate-200 uppercase">
             <th className={`${thIzq} ${fija} ${ancho1} left-0 pl-0`}>Vence</th>
-            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Un. anterior</th><th className={thIzq}>Un. nueva</th>
+            <th className={`${thIzq} ${fija} ${divide} left-[9.5rem]`}>Un. anterior</th><th className={thIzq}>Un. nueva</th>
             <th className={thIzq}>Tipología anterior</th><th className={thIzq}>Tipología nueva</th><th className={thIzq}>Renueva</th>
             <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
             <th className={th}>Superficie m²</th>
@@ -234,7 +229,7 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
             return (
               <tr key={`${r.depto}-${i}`} className="group hover:bg-slate-50">
                 <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
-                <td className={`${fija} left-[9.5rem] px-2 py-1.5 font-semibold`}>{r.depto}</td>
+                <td className={`${fija} ${divide} left-[9.5rem] px-2 py-1.5 font-semibold`}>{r.depto}</td>
                 <td className={`px-2 py-1.5 ${r.deptoNuevo && r.deptoNuevo !== r.depto ? cambia : r.deptoNuevo ? '' : 'text-slate-300'}`}>{r.deptoNuevo ?? '—'}</td>
                 <td className="px-2 py-1.5">{r.tipologia}</td>
                 <td className={`px-2 py-1.5 ${tipoNuevo && tipoNuevo !== r.tipologia ? cambia : tipoNuevo ? '' : 'text-slate-300'}`}>{tipoNuevo ?? '—'}</td>
