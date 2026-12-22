@@ -38,14 +38,14 @@ function columna(claves: string[], ...pruebas: ((k: string) => boolean)[]) {
 
 export interface Contrato { unidad: string; fila: Fila; termino: Date | null; titular: string; renta: string }
 
-// Último contrato de cada unidad (las renovaciones vienen después en la hoja). Término: F. Término si tiene
-// fecha real; si no, F. Venc.
-export function ultimosContratos(contratos: Fila[]): Map<string, Contrato> {
-  const mapa = new Map<string, Contrato>()
-  if (!contratos.length) return mapa
+// Todos los contratos con depto., en el orden de la hoja (las renovaciones vienen después). Término: F. Término si
+// tiene fecha real; si no, F. Venc.
+export function contratosDe(contratos: Fila[]): Contrato[] {
+  const lista: Contrato[] = []
+  if (!contratos.length) return lista
   const k = Object.keys(contratos[0])
   const unidad = columna(k, (x) => x === 'DEPTO', (x) => x.includes('DEPTO'), (x) => x === 'UNIDAD', (x) => x === 'NO' || x === 'N')
-  if (!unidad) return mapa
+  if (!unidad) return lista
   const termino = columna(k, (x) => x === 'FTERMINO', (x) => x.includes('TERMINO'))
   const venc = columna(k, (x) => x === 'FVENC', (x) => x.includes('VENCIMIENTOSNETOS') || x.includes('VENCIMIENTO'), (x) => x === 'SALIDAS' || x === 'SALIDA', (x) => x.includes('VENC'))
   const titular = columna(k, (x) => x === 'NOMBRE', (x) => x.includes('NOMBRE'), (x) => x === 'TITULAR' || x.includes('TITULAR'), (x) => x.includes('ARREN'), (x) => x.includes('CLIENTE'))
@@ -56,10 +56,13 @@ export function ultimosContratos(contratos: Fila[]): Map<string, Contrato> {
   for (const f of contratos) {
     const u = valor(f, unidad)
     if (!u) continue
-    mapa.set(u, { unidad: u, fila: f, termino: fecha(valor(f, termino) || valor(f, venc)), titular: valor(f, titular) || '—', renta: valor(f, renta) || '—' })
+    lista.push({ unidad: u, fila: f, termino: fecha(valor(f, termino) || valor(f, venc)), titular: valor(f, titular) || '—', renta: valor(f, renta) || '—' })
   }
-  return mapa
+  return lista
 }
+
+// Último contrato de cada unidad.
+export const ultimosContratos = (contratos: Fila[]) => new Map(contratosDe(contratos).map((c) => [c.unidad, c]))
 
 const claveDe = (d: Date | null) => (d ? clave(d.getFullYear(), d.getMonth()) : null)
 

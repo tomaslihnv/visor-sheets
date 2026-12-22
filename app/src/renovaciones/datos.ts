@@ -1,7 +1,10 @@
 // Renovaciones: contratos de la hoja Vencimientos cuya fecha cae en un rango de días, con su evento de término.
 import type { Fila } from '../datos/hojas'
 import { buscarColumna, normalizar, texto } from '../datos/columnas'
-import { ultimosContratos } from '../dominio/reparaciones'
+import { contratosDe, type Contrato } from '../dominio/reparaciones'
+import { numero } from '../datos/numeros'
+import { ordenTipos } from '../caracterizacion/datos'
+import { clave, etiquetaMesLarga, type ClaveMes } from '../datos/fechas'
 import { leerFecha } from '../dominio/unidades'
 import { COLORES } from '../dominio/colores'
 
@@ -59,17 +62,26 @@ export function estadoDe(evento: string, manual = ''): EstadoRenovacion {
   return 'sinRespuesta'
 }
 
-export interface Renovacion { fecha: Date; dias: number; depto: string; tipologia: string; titular: string; evento: string; manual: string; estado: EstadoRenovacion }
+export interface Renovacion { fecha: Date; dias: number; depto: string; tipologia: string; titular: string; renta: number | null; evento: string; manual: string; estado: EstadoRenovacion }
 
-// Respuesta anotada en el último contrato de cada depto. (I. Contratos). Vacío si la columna aún no existe.
-export function respuestasManuales(contratos: Fila[]): Map<string, string> {
+// Datos del contrato (I. Contratos) que vence ese mes en ese depto.; si no calza ninguno, el último del depto.
+// Así el canon y la respuesta son los del contrato que vence, aunque ya exista la fila de la renovación.
+// La respuesta queda vacía si la columna "Estado de renovación" aún no existe.
+export type BuscarContrato = (depto: string, fecha: Date) => { renta: number | null; manual: string } | undefined
+export function buscadorContratos(contratos: Fila[]): BuscarContrato {
   const col = buscarColumna(Object.keys(contratos[0] ?? {}), (k) => k.includes('ESTADO DE RENOVACION'))
-  const out = new Map<string, string>()
-  if (col) for (const c of ultimosContratos(contratos).values()) out.set(c.unidad, texto(c.fila[col]))
-  return out
+  const por = new Map<string, Contrato[]>()
+  for (const c of contratosDe(contratos)) por.set(c.unidad, [...(por.get(c.unidad) ?? []), c])
+  const mes = (d: Date) => d.getFullYear() * 12 + d.getMonth()
+  return (depto, fecha) => {
+    const l = por.get(depto)
+    if (!l) return undefined
+    const c = [...l].reverse().find((x) => x.termino && mes(x.termino) === mes(fecha)) ?? l[l.length - 1]
+    return { renta: numero(c.renta), manual: col ? texto(c.fila[col]) : '' }
+  }
 }
 
-export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, manuales = new Map<string, string>(), hoy = new Date()): Renovacion[] {
+export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, buscar: BuscarContrato = () => undefined, hoy = new Date()): Renovacion[] {
   const h = Object.keys(venc[0] ?? {})
   const col = {
     fecha: buscarColumna(h, (k) => k === 'FECHA') ?? h[0],
@@ -84,10 +96,37 @@ export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, manuales = ne
   for (const f of venc) {
     const fecha = leerFecha(f[col.fecha!])
     if (!fecha || iso(fecha) < desde || iso(fecha) > hasta) continue
-    const evento = v(f, col.evento), depto = v(f, col.depto), manual = manuales.get(depto) ?? ''
-    filas.push({ fecha, dias: Math.round((+fecha - +cero) / 864e5), depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), evento, manual, estado: estadoDe(evento, manual) })
+    const evento = v(f, col.evento), depto = v(f, col.depto), c = buscar(depto, fecha), manual = c?.manual ?? ''
+    filas.push({ fecha, dias: Math.round((+fecha - +cero) / 864e5), depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), renta: c?.renta ?? null, evento, manual, estado: estadoDe(evento, manual) })
   }
   return filas.sort((x, y) => +x.fecha - +y.fecha || x.depto.localeCompare(y.depto, 'es', { numeric: true }))
 }
 
 export const plazo = (dias: number) => (dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : dias === -1 ? 'ayer' : dias > 0 ? `en ${dias} días` : `hace ${-dias} días`)
+
+// Cuadro por mes: estado (agrupado como lo pide el equipo) × tipología. "No renueva" junta lo que dijo el residente,
+// lo que ya pasó y las salidas anticipadas; "Sin gestión" son los que aún no tienen respuesta ni evento.
+export const GRUPOS = ['No contesta', 'No renueva', 'Renueva', 'Sin gestión'] as const
+const GRUPO: Record<EstadoRenovacion, (typeof GRUPOS)[number]> = {
+  noContesta: 'No contesta', noVaARenovar: 'No renueva', noRenueva: 'No renueva', salida: 'No renueva',
+  vaARenovar: 'Renueva', renueva: 'Renueva', sinRespuesta: 'Sin gestión', otro: 'Sin gestión',
+}
+export interface FilaResumen { nombre: string; n: number[]; total: number }
+export interface ResumenMes { mes: ClaveMes; etiqueta: string; filas: FilaResumen[] } // la última fila es el total
+
+// Las columnas (tipologías) son las mismas en todos los meses del rango, para comparar cuadro con cuadro.
+export function resumenPorMes(filas: Renovacion[]): { tipos: string[]; meses: ResumenMes[] } {
+  const tipos = [...new Set(filas.map((r) => r.tipologia || 'Sin tipología'))].sort(ordenTipos)
+  const meses = [...new Set(filas.map((r) => clave(r.fecha.getFullYear(), r.fecha.getMonth())))].sort()
+  return {
+    tipos,
+    meses: meses.map((mes) => {
+      const delMes = filas.filter((r) => clave(r.fecha.getFullYear(), r.fecha.getMonth()) === mes)
+      const fila = (nombre: string, cuenta: (r: Renovacion) => boolean): FilaResumen => {
+        const n = tipos.map((t) => delMes.filter((r) => (r.tipologia || 'Sin tipología') === t && cuenta(r)).length)
+        return { nombre, n, total: n.reduce((a, b) => a + b, 0) }
+      }
+      return { mes, etiqueta: etiquetaMesLarga(mes), filas: [...GRUPOS.map((g) => fila(g, (r) => GRUPO[r.estado] === g)), fila('Total', () => true)] }
+    }),
+  }
+}

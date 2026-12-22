@@ -160,7 +160,7 @@ export function stockPorTipologia(ea: Fila[], edificio: string, hoy = new Date()
   return { filas, total: fila('Total', suma('stock'), suma('firmas')), meses }
 }
 
-const ordenTipos = (a: string, b: string) => Number(b === 'S') - Number(a === 'S') || a.localeCompare(b)
+export const ordenTipos = (a: string, b: string) => Number(b === 'S') - Number(a === 'S') || a.localeCompare(b)
 
 // Personas por hogar por tipología: "Habitantes (n°)" de I. Contratos (todas las filas, como el indicador general),
 // con la tipología que tiene su "Depto." en Estatus actual.

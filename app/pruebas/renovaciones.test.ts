@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { atajosDias, estadoDe, plazo, renovaciones, respuestasManuales } from '../src/renovaciones/datos'
+import { atajosDias, buscadorContratos, estadoDe, plazo, renovaciones, resumenPorMes } from '../src/renovaciones/datos'
 
 const hoy = new Date(2026, 11, 22) // 22-dic-2026
 const venc = [
@@ -22,11 +22,11 @@ describe('renovaciones', () => {
     expect(a['Últimos 30 días']).toEqual(['2026-11-22', '2026-12-22'])
   })
   it('filtra por días, ordena y calcula el plazo', () => {
-    const r = renovaciones(venc, '2026-12-01', '2027-01-31', new Map(), hoy)
+    const r = renovaciones(venc, '2026-12-01', '2027-01-31', undefined, hoy)
     expect(r.map((x) => x.depto)).toEqual(['502', '301'])
     expect(r.map((x) => x.dias)).toEqual([9, 24])
     expect(r.map((x) => x.estado)).toEqual(['sinRespuesta', 'renueva'])
-    expect(renovaciones(venc, '2026-11-01', '2026-11-30', new Map(), hoy)[0].estado).toBe('noRenueva')
+    expect(renovaciones(venc, '2026-11-01', '2026-11-30', undefined, hoy)[0].estado).toBe('noRenueva')
   })
   it('el evento real manda; sin evento, la respuesta manual', () => {
     expect(estadoDe('R (CU)', 'No renueva')).toBe('renueva')
@@ -35,13 +35,25 @@ describe('renovaciones', () => {
     expect(estadoDe('-', 'No contesta')).toBe('noContesta')
     expect(estadoDe('', 'No renueva')).toBe('noVaARenovar')
     expect(estadoDe('', '')).toBe('sinRespuesta')
+    // 502 ya tiene la fila de la renovación (vence en 2027): la respuesta y el canon son los del contrato que vence.
     const con = [
-      { 'Depto.': '502', 'Estado de renovación': 'No contesta' },
-      { 'Depto.': '210', 'Estado de renovación': 'Renueva' },
+      { 'Depto.': '502', 'F. Venc.': '31/12/2026', 'Canon Dpto.': '$ 450.000', 'Estado de renovación': 'No contesta' },
+      { 'Depto.': '502', 'F. Venc.': '31/12/2027', 'Canon Dpto.': '$ 470.000', 'Estado de renovación': '' },
+      { 'Depto.': '210', 'F. Venc.': '28/02/2027', 'Canon Dpto.': '-', 'Estado de renovación': 'Renueva' },
     ]
-    const r = renovaciones(venc, '2026-12-01', '2027-03-31', respuestasManuales(con), hoy)
+    const r = renovaciones(venc, '2026-12-01', '2027-03-31', buscadorContratos(con), hoy)
     expect(r.map((x) => x.estado)).toEqual(['noContesta', 'renueva', 'vaARenovar'])
-    expect(respuestasManuales([{ 'Depto.': '502' }]).size).toBe(0)
+    expect(r.map((x) => x.renta)).toEqual([450000, null, null])
+    expect(buscadorContratos([{ 'Depto.': '502', 'F. Venc.': '31/12/2026' }])('502', new Date(2026, 11, 31))?.manual).toBe('')
+  })
+  it('cuadro por mes: estado × tipología con totales', () => {
+    const r = renovaciones(venc, '2026-11-01', '2027-02-28', undefined, hoy)
+    const { tipos, meses } = resumenPorMes(r)
+    expect(tipos).toEqual(['S', '1D-1B'])
+    expect(meses.map((m) => m.etiqueta)).toEqual(['noviembre 2026', 'diciembre 2026', 'enero 2027', 'febrero 2027'])
+    const nov = Object.fromEntries(meses[0].filas.map((f) => [f.nombre, [...f.n, f.total]]))
+    expect(nov).toEqual({ 'No contesta': [0, 0, 0], 'No renueva': [1, 0, 1], Renueva: [0, 0, 0], 'Sin gestión': [0, 0, 0], Total: [1, 0, 1] })
+    expect(meses[2].filas.find((f) => f.nombre === 'Renueva')).toEqual({ nombre: 'Renueva', n: [0, 1], total: 1 })
   })
   it('plazo en palabras', () => {
     expect([0, 1, -1, 5, -3].map(plazo)).toEqual(['hoy', 'mañana', 'ayer', 'en 5 días', 'hace 3 días'])

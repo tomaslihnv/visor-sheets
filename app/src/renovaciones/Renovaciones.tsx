@@ -7,7 +7,7 @@ import { EsqueletoTabla } from '../ui/Esqueleto'
 import { SelectorDias } from '../ui/SelectorMes'
 import { Desplegable } from '../ui/graficos'
 import { tipologiasDe } from '../indicadores/evolucion/datos'
-import { ESTADOS, atajosDias, plazo, renovaciones, respuestasManuales, type EstadoRenovacion } from './datos'
+import { ESTADOS, atajosDias, buscadorContratos, plazo, renovaciones, resumenPorMes, type EstadoRenovacion, type Renovacion } from './datos'
 
 export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const venc = useHoja(edificio, 'venc')
@@ -18,9 +18,18 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const [filtro, setFiltro] = useState<EstadoRenovacion | null>(null)
 
   const filasVenc = 'datos' in venc ? venc.datos : []
-  const manuales = useMemo(() => respuestasManuales('datos' in con ? con.datos : []), [con])
-  const todas = useMemo(() => renovaciones(filasVenc, rango.desde, rango.hasta, manuales).filter((r) => !tipologia || r.tipologia === tipologia),
-    [filasVenc, rango, manuales, tipologia])
+  const buscar = useMemo(() => buscadorContratos('datos' in con ? con.datos : []), [con])
+  const todas = useMemo(() => renovaciones(filasVenc, rango.desde, rango.hasta, buscar).filter((r) => !tipologia || r.tipologia === tipologia),
+    [filasVenc, rango, buscar, tipologia])
+  const resumen = useMemo(() => resumenPorMes(todas), [todas])
+  const [bajando, setBajando] = useState(false)
+  const bajar = async () => {
+    setBajando(true)
+    try {
+      const { descargarExcel } = await import('./excel')
+      await descargarExcel(filas, `Renovaciones ${edificio.nombre} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
+    } finally { setBajando(false) }
+  }
   const filas = filtro ? todas.filter((r) => r.estado === filtro) : todas
   const conteo = new Map<EstadoRenovacion, number>()
   for (const r of todas) conteo.set(r.estado, (conteo.get(r.estado) ?? 0) + 1)
@@ -29,6 +38,11 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
     <>
       <SelectorDias etiqueta="Vencen" desde={rango.desde} hasta={rango.hasta} atajos={atajos} onChange={(desde, hasta) => setRango({ desde, hasta })} />
       <Desplegable etiqueta="Tipología" valor={tipologia} opciones={tipologiasDe(filasVenc)} onChange={setTipologia} />
+      <button onClick={bajar} disabled={!filas.length || bajando || con.cargando}
+        className="flex items-center gap-1.5 rounded-lg bg-oscuro px-3 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-40">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
+        {bajando ? 'Preparando…' : 'Descargar Excel'}
+      </button>
     </>
   )
 
@@ -43,13 +57,57 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
               <Pastilla key={e} nombre={ESTADOS[e].nombre} color={ESTADOS[e].color} n={conteo.get(e)!} activo={filtro === e} onClick={() => setFiltro(filtro === e ? null : e)} />
             ))}
           </div>
+          {resumen.meses.length > 0 && (
+            <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {resumen.meses.map((m) => (
+                <div key={m.mes} className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
+                  <table className="w-full text-xs tabular-nums">
+                    <thead>
+                      <tr><th colSpan={resumen.tipos.length + 2} className="bg-slate-50 px-3 py-2 text-left text-sm font-bold capitalize text-oscuro">{m.etiqueta}</th></tr>
+                      <tr className="border-y border-slate-200 text-gris">
+                        <th />{resumen.tipos.map((t) => <th key={t} className="px-2 py-1.5 text-center font-semibold">{t}</th>)}<th className="px-2 py-1.5 text-center font-semibold">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.filas.map((f) => {
+                        const total = f.nombre === 'Total'
+                        return (
+                          <tr key={f.nombre} className={total ? 'border-t border-slate-200 bg-slate-50 font-bold' : ''}>
+                            <td className="px-3 py-1.5 whitespace-nowrap">{f.nombre}</td>
+                            {f.n.map((v, i) => <td key={i} className={`px-2 py-1.5 text-center ${v ? '' : 'text-slate-300'}`}>{v}</td>)}
+                            <td className="px-2 py-1.5 text-center font-bold">{f.total}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          )}
           {!filas.length ? <Mensaje>Nadie vence en este rango.</Mensaje> : (
-            <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
-              <table className="w-full text-sm">
+            <>
+              {/* Teléfono: una tarjeta por contrato (depto. y estado, titular, vencimiento y canon). */}
+              <ul className="divide-y divide-slate-100 border-t border-slate-200 sm:hidden">
+                {filas.map((r, i) => (
+                  <li key={`${r.depto}-${i}`} className="py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-semibold">{r.depto} <span className="text-xs font-normal text-gris">· {r.tipologia}</span></p>
+                      <Estado r={r} />
+                    </div>
+                    <p className="truncate text-sm">{r.titular || '—'}</p>
+                    <div className="flex justify-between text-xs text-gris tabular-nums">
+                      <span>{r.fecha.toLocaleDateString('es-CL')} · <Plazo dias={r.dias} /></span>
+                      <span>{pesos(r.renta)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <table className="w-full text-sm max-sm:hidden">
                 <thead className="text-left text-xs text-gris">
                   <tr className="border-b border-slate-200">
-                    <th className="py-2 pr-3 font-semibold">Vence</th><th className="pr-3 font-semibold">Depto.</th>
-                    <th className="pr-3 font-semibold max-sm:hidden">Tipología</th><th className="pr-3 font-semibold">Titular</th><th className="font-semibold">Estado</th>
+                    <th className="py-2 pr-3 font-semibold">Vence</th><th className="pr-3 font-semibold">Depto.</th><th className="pr-3 font-semibold">Tipología</th>
+                    <th className="pr-3 font-semibold">Titular</th><th className="pr-3 text-right font-semibold">Canon</th><th className="font-semibold">Estado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -57,28 +115,38 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                     <tr key={`${r.depto}-${i}`} className="border-b border-slate-100 align-top">
                       <td className="py-2 pr-3 whitespace-nowrap">
                         <p className="font-semibold tabular-nums">{r.fecha.toLocaleDateString('es-CL')}</p>
-                        <p className={`text-xs ${r.dias < 0 ? 'text-gris' : r.dias <= 7 ? 'font-semibold text-red-700' : 'text-gris'}`}>{plazo(r.dias)}</p>
+                        <p className="text-xs"><Plazo dias={r.dias} /></p>
                       </td>
-                      <td className="py-2 pr-3 font-semibold">{r.depto}<p className="text-xs font-normal text-gris sm:hidden">{r.tipologia}</p></td>
-                      <td className="py-2 pr-3 max-sm:hidden">{r.tipologia}</td>
+                      <td className="py-2 pr-3 font-semibold">{r.depto}</td>
+                      <td className="py-2 pr-3">{r.tipologia}</td>
                       <td className="py-2 pr-3">{r.titular || '—'}</td>
-                      <td className="py-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-oscuro">
-                          <span className="h-2 w-2 rounded-full" style={{ background: ESTADOS[r.estado].color }} />
-                          {r.estado === 'otro' ? r.evento : ESTADOS[r.estado].nombre}
-                        </span>
-                      </td>
+                      <td className="py-2 pr-3 text-right tabular-nums">{pesos(r.renta)}</td>
+                      <td className="py-2"><Estado r={r} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </>
           )}
         </>
       )}
     </Tarjeta>
   )
 }
+
+const pesos = (v: number | null) => (v === null ? '—' : `$ ${v.toLocaleString('es-CL')}`)
+
+function Estado({ r }: { r: Renovacion }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-oscuro">
+      <span className="h-2 w-2 rounded-full" style={{ background: ESTADOS[r.estado].color }} />
+      {r.estado === 'otro' ? r.evento : ESTADOS[r.estado].nombre}
+    </span>
+  )
+}
+
+// Rojo si vence en 7 días o menos (y aún no vence).
+const Plazo = ({ dias }: { dias: number }) => <span className={dias >= 0 && dias <= 7 ? 'font-semibold text-red-700' : 'text-gris'}>{plazo(dias)}</span>
 
 function Pastilla({ nombre, n, color, activo, onClick }: { nombre: string; n: number; color?: string; activo: boolean; onClick: () => void }) {
   return (
