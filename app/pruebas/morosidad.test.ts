@@ -31,3 +31,16 @@ describe('morosidad', () => {
     expect(m.clientes.map((c) => c.incobrable)).toEqual([false, true])
   })
 })
+
+describe('terminos', () => {
+  it('toma el período más reciente de cada contrato (renovaciones después en la hoja)', async () => {
+    const { terminos } = await import('../src/morosidad/datos')
+    const t = terminos([
+      { 'Folio PopEstate': 'EIR-1', 'F. Venc.': '30/06/2026', 'F. Termino': '30/06/2026' },
+      { 'Folio PopEstate': 'EIR-1 / Anexo 3', 'F. Venc.': '30/06/2027', 'F. Termino': '' },
+      { 'Folio PopEstate': 'EIR-2', 'F. Venc.': '31/12/2026', 'F. Termino': '15/11/2026' },
+    ])
+    expect(t.get('EIR-1')).toEqual({ estimado: new Date(2027, 5, 30), real: null })
+    expect(t.get('EIR-2')).toEqual({ estimado: new Date(2026, 11, 31), real: new Date(2026, 10, 15) })
+  })
+})
