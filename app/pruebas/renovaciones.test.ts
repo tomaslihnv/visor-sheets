@@ -37,13 +37,18 @@ describe('renovaciones', () => {
     expect(estadoDe('', '')).toBe('sinRespuesta')
     // 502 ya tiene la fila de la renovación (vence en 2027): la respuesta y el canon son los del contrato que vence.
     const con = [
-      { 'Depto.': '502', 'F. Venc.': '31/12/2026', 'Canon Dpto.': '$ 450.000', 'Estado de renovación': 'No contesta' },
-      { 'Depto.': '502', 'F. Venc.': '31/12/2027', 'Canon Dpto.': '$ 470.000', 'Estado de renovación': '' },
-      { 'Depto.': '210', 'F. Venc.': '28/02/2027', 'Canon Dpto.': '-', 'Estado de renovación': 'Renueva' },
+      { 'Depto.': '502', 'F. Venc.': '31/12/2026', 'Canon Dpto.': '$ 450.000', 'GGCC Depto.': '$ 90.000', 'Estado de renovación': 'No contesta' },
+      { 'Depto.': '502', 'F. Venc.': '31/12/2027', 'Canon Dpto.': '$ 470.000', 'GGCC Depto.': '$ 95.000', 'Estado de renovación': '' },
+      { 'Depto.': '210', 'F. Venc.': '28/02/2027', 'Canon Dpto.': '-', 'GGCC Depto.': '-', 'Estado de renovación': 'Renueva' },
+      { 'Depto.': '301', 'F. Venc.': '15/01/2027', 'Canon Dpto.': '$ 600.000', 'GGCC Depto.': '$ 100.000', 'Estado de renovación': '' },
+      { 'Depto.': '301', 'F. Venc.': '15/01/2028', 'Canon Dpto.': '$ 618.000', 'GGCC Depto.': '$ 105.000', 'Estado de renovación': '' },
     ]
     const r = renovaciones(venc, '2026-12-01', '2027-03-31', buscadorContratos(con), hoy)
     expect(r.map((x) => x.estado)).toEqual(['noContesta', 'renueva', 'vaARenovar'])
-    expect(r.map((x) => x.renta)).toEqual([450000, null, null])
+    expect(r.map((x) => x.renta)).toEqual([450000, 600000, null])
+    expect(r.map((x) => x.ggcc)).toEqual([90000, 100000, null])
+    // Canon y GGCC nuevos solo cuando VENC ya dice que renovó (301); 502 tiene fila siguiente pero aún no contesta.
+    expect(r.map((x) => [x.rentaNueva, x.ggccNueva])).toEqual([[null, null], [618000, 105000], [null, null]])
     expect(buscadorContratos([{ 'Depto.': '502', 'F. Venc.': '31/12/2026' }])('502', new Date(2026, 11, 31))?.manual).toBe('')
   })
   it('cuadro por mes: estado × tipología con totales', () => {

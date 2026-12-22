@@ -1,7 +1,10 @@
 // Renovaciones: residentes cuyo contrato vence en un rango de días (hoja Vencimientos), con el estado de su renovación.
 import { useMemo, useState } from 'react'
 import type { Edificio } from '../edificios'
-import { useHoja } from '../datos/hojas'
+import { useHoja, type Fila } from '../datos/hojas'
+import { buscarColumna, texto } from '../datos/columnas'
+import { numero } from '../datos/numeros'
+import { fechaAPI, valorUF } from '../datos/uf'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { SelectorDias } from '../ui/SelectorMes'
@@ -12,6 +15,7 @@ import { ESTADOS, atajosDias, buscadorContratos, plazo, renovaciones, resumenPor
 export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const venc = useHoja(edificio, 'venc')
   const con = useHoja(edificio, 'contratos')
+  const ea = useHoja(edificio, 'estatus')
   const atajos = useMemo(() => atajosDias(), [])
   const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
   const [tipologia, setTipologia] = useState('')
@@ -26,8 +30,9 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const bajar = async () => {
     setBajando(true)
     try {
-      const { descargarExcel } = await import('./excel')
-      await descargarExcel(filas, `Renovaciones ${edificio.nombre} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
+      const [{ descargarCierre }, uf] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
+      await descargarCierre(filas, { proyecto: edificio.corto, superficie: superficies('datos' in ea ? ea.datos : []), uf },
+        `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
     } finally { setBajando(false) }
   }
   const filas = filtro ? todas.filter((r) => r.estado === filtro) : todas
@@ -38,7 +43,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
     <>
       <SelectorDias etiqueta="Vencen" desde={rango.desde} hasta={rango.hasta} atajos={atajos} onChange={(desde, hasta) => setRango({ desde, hasta })} />
       <Desplegable etiqueta="Tipología" valor={tipologia} opciones={tipologiasDe(filasVenc)} onChange={setTipologia} />
-      <button onClick={bajar} disabled={!filas.length || bajando || con.cargando}
+      <button onClick={bajar} disabled={!filas.length || bajando || con.cargando || ea.cargando}
         className="flex items-center gap-1.5 rounded-lg bg-oscuro px-3 py-2 text-xs font-semibold text-white hover:bg-black disabled:opacity-40">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
         {bajando ? 'Preparando…' : 'Descargar Excel'}
@@ -132,6 +137,15 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
       )}
     </Tarjeta>
   )
+}
+
+// Superficie útil (m²) de cada unidad, de EA.
+function superficies(ea: Fila[]): Map<string, number> {
+  const h = Object.keys(ea[0] ?? {})
+  const u = buscarColumna(h, (k) => k === 'UNIDAD'), m2 = buscarColumna(h, (k) => k === 'UTIL')
+  const out = new Map<string, number>()
+  if (u && m2) for (const f of ea) { const v = numero(f[m2]); if (v) out.set(texto(f[u]), v) }
+  return out
 }
 
 const pesos = (v: number | null) => (v === null ? '—' : `$ ${v.toLocaleString('es-CL')}`)
