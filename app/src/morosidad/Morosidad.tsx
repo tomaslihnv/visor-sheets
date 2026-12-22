@@ -1,10 +1,11 @@
 // Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en cupón, servicios
 // e interés, con el total del cliente a la derecha y los totales por columna abajo.
-import { Fragment, useMemo } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
+import { Desplegable } from '../ui/graficos'
 import { liquidaciones, morosidad, terminos, type Desglose } from './datos'
 
 const pesos = (v: number) => (v ? `$ ${Math.round(v).toLocaleString('es-CL')}` : '—')
@@ -26,14 +27,18 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
   const hoja = useHoja(edificio, 'morosidad')
   const con = useHoja(edificio, 'contratos')
   const fin = useMemo(() => terminos('datos' in con ? con.datos : []), [con])
-  const m = useMemo(() => morosidad(liquidaciones('datos' in hoja ? hoja.datos : [])), [hoja])
+  // Vigentes: lo que se sigue cobrando. Incobrables: lo que PopEstate ya dio por perdido.
+  const [mostrar, setMostrar] = useState('')
+  const m = useMemo(() => morosidad(liquidaciones('datos' in hoja ? hoja.datos : [])
+    .filter((l) => !mostrar || (mostrar === 'Incobrables') === /incobrable/i.test(l.estado))), [hoja, mostrar])
   const fija = 'sticky z-10 bg-white group-hover:bg-slate-50'
   const th = 'px-2 py-1.5 font-semibold whitespace-nowrap'
   const grupo = 'border-l border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-bold text-oscuro'
   return (
-    <Tarjeta titulo="Morosidad" subtitulo="Lo que cada cliente debe hoy, según el mes en que venció cada cobro (CLP). Cupón: arriendo, gasto común y otros cargos.">
+    <Tarjeta titulo="Morosidad" subtitulo="Lo que cada cliente debe hoy, según el mes en que venció cada cobro (CLP). Cupón: arriendo, gasto común y otros cargos."
+      controles={<Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />}>
       {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
-        : !m.clientes.length ? <Mensaje>Nadie tiene deuda.</Mensaje> : (
+        : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable.' : 'Nadie tiene deuda.'}</Mensaje> : (
           <div className="-mx-5 overflow-x-auto px-5 sm:-mx-6 sm:px-6">
             <table className="w-full text-[13px] tabular-nums">
               <thead className="text-[11px] text-gris">
