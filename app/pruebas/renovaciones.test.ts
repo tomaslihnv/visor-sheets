@@ -61,7 +61,7 @@ describe('renovaciones', () => {
     expect(meses[2].filas.find((f) => f.nombre === 'Renueva')).toEqual({ nombre: 'Renueva', n: [0, 1], total: 1 })
   })
   it('cifras de cierre como en la planilla', () => {
-    const base = { fecha: hoy, dias: 0, depto: '1', tipologia: 'S', titular: '', evento: 'R', manual: '', estado: 'renueva' as const }
+    const base = { fecha: hoy, dias: 0, depto: '1', tipologia: 'S', titular: '', evento: 'R', manual: '', estado: 'renueva' as const, inicio: null, inicioNueva: null }
     const c = cifras({ ...base, renta: 500000, rentaNueva: 515000, ggcc: 100000, ggccNueva: 105000 }, 25, 40000)
     expect(c.canonUF).toBe(12.5)
     expect(c.canonNuevoUFm2).toBeCloseTo(0.515)
@@ -74,6 +74,17 @@ describe('renovaciones', () => {
     expect(cifras({ ...base, renta: 500000, rentaNueva: 515000, ggcc: 100000, ggccNueva: null }, 25, 40000).aumentoTotal).toBeCloseTo(0.03)
     const vacio = cifras({ ...base, renta: 500000, rentaNueva: null, ggcc: null, ggccNueva: null }, null, null)
     expect(Object.values(vacio).every((v) => v === null)).toBe(true)
+    // UF distinta para cada contrato: la del inicio del que vence y la del inicio de la renovación.
+    const dos = cifras({ ...base, renta: 400000, rentaNueva: 420000, ggcc: 80000, ggccNueva: 84000 }, 20, 40000, 42000)
+    expect([dos.canonUF, dos.canonNuevoUFm2, dos.ggccUF, dos.ggccNuevoUF]).toEqual([10, 0.5, 2, 2])
+  })
+  it('lee F. Inicio de cada contrato', () => {
+    const con = [
+      { 'Depto.': '7', 'F. Inicio': '01/01/2026', 'F. Venc.': '31/12/2026', 'Canon Dpto.': '$ 400.000' },
+      { 'Depto.': '7', 'F. Inicio': '01/01/2027', 'F. Venc.': '31/12/2027', 'Canon Dpto.': '$ 420.000' },
+    ]
+    const c = buscadorContratos(con)('7', new Date(2026, 11, 31))
+    expect([c?.inicio, c?.siguiente?.inicio]).toEqual([new Date(2026, 0, 1), new Date(2027, 0, 1)])
   })
   it('plazo en palabras', () => {
     expect([0, 1, -1, 5, -3].map(plazo)).toEqual(['hoy', 'mañana', 'ayer', 'en 5 días', 'hace 3 días'])

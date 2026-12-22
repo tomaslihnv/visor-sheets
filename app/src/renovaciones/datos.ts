@@ -66,19 +66,21 @@ export interface Renovacion {
   fecha: Date; dias: number; depto: string; tipologia: string; titular: string; evento: string; manual: string; estado: EstadoRenovacion
   renta: number | null; ggcc: number | null // del contrato que vence
   rentaNueva: number | null; ggccNueva: number | null // del contrato siguiente, solo si ya se renovó (evento R en VENC)
+  inicio: Date | null; inicioNueva: Date | null // F. Inicio de cada contrato: su UF convierte los montos
 }
 
 // Datos del contrato (I. Contratos) que vence ese mes en ese depto.; si no calza ninguno, el último del depto.
 // Así el canon y la respuesta son los del contrato que vence, aunque ya exista la fila de la renovación.
 // La respuesta queda vacía si la columna "Estado de renovación" aún no existe.
 // "siguiente": el contrato que viene después en la hoja para ese depto. (la renovación, si existe).
-interface Montos { renta: number | null; ggcc: number | null }
+interface Montos { renta: number | null; ggcc: number | null; inicio: Date | null }
 export type BuscarContrato = (depto: string, fecha: Date) => (Montos & { manual: string; siguiente: Montos | null }) | undefined
 export function buscadorContratos(contratos: Fila[]): BuscarContrato {
   const h = Object.keys(contratos[0] ?? {})
   const col = buscarColumna(h, (k) => k.includes('ESTADO DE RENOVACION'))
   const colGGCC = buscarColumna(h, (k) => k.includes('GGCC') && k.includes('DEPTO'), (k) => k.includes('GGCC'))
-  const montos = (c: Contrato): Montos => ({ renta: numero(c.renta), ggcc: colGGCC ? numero(c.fila[colGGCC]) : null })
+  const colInicio = buscarColumna(h, (k) => k.replace(/[\s.]/g, '') === 'FINICIO', (k) => k.includes('INICIO'))
+  const montos = (c: Contrato): Montos => ({ renta: numero(c.renta), ggcc: colGGCC ? numero(c.fila[colGGCC]) : null, inicio: colInicio ? leerFecha(c.fila[colInicio]) : null })
   const por = new Map<string, Contrato[]>()
   for (const c of contratosDe(contratos)) por.set(c.unidad, [...(por.get(c.unidad) ?? []), c])
   const mes = (d: Date) => d.getFullYear() * 12 + d.getMonth()
@@ -109,7 +111,8 @@ export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, buscar: Busca
     const evento = v(f, col.evento), depto = v(f, col.depto), c = buscar(depto, fecha), manual = c?.manual ?? ''
     const estado = estadoDe(evento, manual), nuevo = estado === 'renueva' ? c?.siguiente : null
     filas.push({ fecha, dias: Math.round((+fecha - +cero) / 864e5), depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), evento, manual, estado,
-      renta: c?.renta ?? null, ggcc: c?.ggcc ?? null, rentaNueva: nuevo?.renta ?? null, ggccNueva: nuevo?.ggcc ?? null })
+      renta: c?.renta ?? null, ggcc: c?.ggcc ?? null, rentaNueva: nuevo?.renta ?? null, ggccNueva: nuevo?.ggcc ?? null,
+      inicio: c?.inicio ?? null, inicioNueva: nuevo?.inicio ?? null })
   }
   return filas.sort((x, y) => +x.fecha - +y.fecha || x.depto.localeCompare(y.depto, 'es', { numeric: true }))
 }
@@ -145,17 +148,18 @@ export function resumenPorMes(filas: Renovacion[]): { tipos: string[]; meses: Re
 
 // Cifras de cierre de una renovación (las mismas fórmulas de la planilla "Cierres Semanales Renovaciones").
 // Lo "nuevo" solo existe si PopEstate ya tiene el contrato renovado. null = no se puede calcular.
+// UF: la del inicio de cada contrato (uf = contrato que vence, ufNueva = renovación).
 export interface Cifras {
   canonUF: number | null; canonNuevoUFm2: number | null; aumentoCanon: number | null
   ggccUF: number | null; ggccNuevoUF: number | null; ggccUFm2: number | null; aumentoGGCC: number | null; aumentoTotal: number | null
 }
-export function cifras(r: Renovacion, m2: number | null, uf: number | null): Cifras {
+export function cifras(r: Renovacion, m2: number | null, uf: number | null, ufNueva = uf): Cifras {
   const div = (a: number | null, b: number | null) => (a !== null && b ? a / b : null)
   const sube = (nuevo: number | null, antes: number | null) => (nuevo !== null && antes ? nuevo / antes - 1 : null)
-  const ggccNuevoUF = div(r.ggccNueva, uf)
+  const ggccNuevoUF = div(r.ggccNueva, ufNueva)
   return {
     canonUF: div(r.renta, uf),
-    canonNuevoUFm2: div(div(r.rentaNueva, uf), m2),
+    canonNuevoUFm2: div(div(r.rentaNueva, ufNueva), m2),
     aumentoCanon: sube(r.rentaNueva, r.renta),
     ggccUF: div(r.ggcc, uf),
     ggccNuevoUF,

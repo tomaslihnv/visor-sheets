@@ -4,7 +4,7 @@ import type { Edificio } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
 import { buscarColumna, texto } from '../datos/columnas'
 import { numero } from '../datos/numeros'
-import { fechaAPI, valorUF } from '../datos/uf'
+import { fechaAPI, valorUF, valoresUF } from '../datos/uf'
 import { clave } from '../datos/fechas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
@@ -21,15 +21,20 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
   const [tipologia, setTipologia] = useState('')
   const [filtro, setFiltro] = useState<EstadoRenovacion | null>(null)
-  // UF del día para las columnas en UF (mindicador.cl; puede tardar o no responder: queda "—").
-  const [uf, setUF] = useState<number | null>(null)
-  useEffect(() => { let vigente = true; valorUF(fechaAPI(new Date())).then((v) => vigente && setUF(v)); return () => { vigente = false } }, [])
 
   const filasVenc = 'datos' in venc ? venc.datos : []
   const buscar = useMemo(() => buscadorContratos('datos' in con ? con.datos : []), [con])
   const todas = useMemo(() => renovaciones(filasVenc, rango.desde, rango.hasta, buscar).filter((r) => !tipologia || r.tipologia === tipologia),
     [filasVenc, rango, buscar, tipologia])
   const resumen = useMemo(() => resumenPorMes(todas), [todas])
+  // UF del inicio de cada contrato (mindicador.cl, con caché; puede tardar o no responder: queda "—").
+  const [ufs, setUFs] = useState<Record<string, number | null>>({})
+  useEffect(() => {
+    let vigente = true
+    const fechas = todas.flatMap((r) => [r.inicio, r.inicioNueva]).filter((d): d is Date => !!d).map(fechaAPI)
+    valoresUF(fechas).then((v) => vigente && setUFs((a) => ({ ...a, ...v })))
+    return () => { vigente = false }
+  }, [todas])
   const m2 = useMemo(() => superficies('datos' in ea ? ea.datos : []), [ea])
   // Próximos 6 meses (desde el actual) con cuántos contratos vencen en cada uno; tocar uno lo muestra.
   const proximos = useMemo(() => {
@@ -44,7 +49,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const bajar = async () => {
     setBajando(true)
     try {
-      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), uf ?? valorUF(fechaAPI(new Date()))])
+      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
       await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf: valor },
         `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
     } finally { setBajando(false) }
@@ -106,7 +111,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
-                          <Tabla filas={delMes} m2={m2} uf={uf} proyecto={edificio.corto} />
+                          <Tabla filas={delMes} m2={m2} ufs={ufs} proyecto={edificio.corto} />
                         </>
                       )}
                     </div>
@@ -175,7 +180,8 @@ function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
 
 // Computador: las columnas de la planilla de cierre. Vence y Unidad quedan fijas al deslizar de lado; lo "nuevo"
 // solo aparece si PopEstate ya tiene el contrato renovado.
-function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; uf: number | null; proyecto: string }) {
+function Tabla({ filas, m2, ufs, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; ufs: Record<string, number | null>; proyecto: string }) {
+  const ufDe = (d: Date | null) => (d ? ufs[fechaAPI(d)] ?? null : null)
   const base = 'px-1.5 py-1.5 font-semibold whitespace-nowrap', th = `${base} text-right`, thIzq = `${base} text-left`
   const ancho1 = 'w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]' // ancho exacto: la columna Unidad queda fija justo después
   const grupo = 'border-x border-slate-200 bg-slate-100 px-2 py-1 text-center font-bold text-oscuro'
@@ -191,9 +197,9 @@ function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<strin
         <thead className="text-[11px] text-gris">
           <tr>
             <th colSpan={5} className={`${fija} left-0`} />
-            <th colSpan={5} className={grupo}>Canon</th>
+            <th colSpan={5} className={grupo}>Canon <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
-            <th colSpan={6} className={grupo}>GGCC</th>
+            <th colSpan={6} className={grupo}>GGCC <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
           </tr>
           <tr className="border-b border-slate-200 uppercase">
@@ -208,7 +214,7 @@ function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<strin
         </thead>
         <tbody className="divide-y divide-slate-100">
           {filas.map((r, i) => {
-            const sup = m2.get(r.depto) ?? null, c = cifras(r, sup, uf)
+            const sup = m2.get(r.depto) ?? null, c = cifras(r, sup, ufDe(r.inicio), ufDe(r.inicioNueva))
             return (
               <tr key={`${r.depto}-${i}`} className="group hover:bg-slate-50">
                 <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
