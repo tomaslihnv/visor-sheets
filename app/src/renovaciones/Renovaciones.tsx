@@ -121,7 +121,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
-                          <Tabla filas={delMes} m2={m2} tipos={tipos} ufs={ufs} proyecto={edificio.corto} />
+                          <Tabla filas={delMes} m2={m2} tipos={tipos} ufs={ufs} />
                         </>
                       )}
                     </div>
@@ -191,7 +191,7 @@ function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
 
 // Computador: las columnas de la planilla de cierre. Vence y Unidad quedan fijas al deslizar de lado; lo "nuevo"
 // solo aparece si PopEstate ya tiene el contrato renovado.
-function Tabla({ filas, m2, tipos, ufs, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; tipos: Map<string, string>; ufs: Record<string, number | null>; proyecto: string }) {
+function Tabla({ filas, m2, tipos, ufs }: { filas: Renovacion[]; m2: Map<string, number>; tipos: Map<string, string>; ufs: Record<string, number | null> }) {
   const ufDe = (d: Date | null) => (d ? ufs[fechaAPI(d)] ?? null : null)
   const base = 'px-1.5 py-1.5 font-semibold whitespace-nowrap', th = `${base} text-right`, thIzq = `${base} text-left`
   const ancho1 = 'w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]' // ancho exacto: la columna Unidad queda fija justo después
@@ -207,7 +207,7 @@ function Tabla({ filas, m2, tipos, ufs, proyecto }: { filas: Renovacion[]; m2: M
       <table className="w-full text-[13px] tabular-nums">
         <thead className="text-[11px] text-gris">
           <tr>
-            <th colSpan={7} className={`${fija} left-0`} />
+            <th colSpan={6} className={`${fija} left-0`} />
             <th colSpan={5} className={grupo}>Canon <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
             <th colSpan={6} className={grupo}>GGCC <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
@@ -215,8 +215,8 @@ function Tabla({ filas, m2, tipos, ufs, proyecto }: { filas: Renovacion[]; m2: M
           </tr>
           <tr className="border-b border-slate-200 uppercase">
             <th className={`${thIzq} ${fija} ${ancho1} left-0 pl-0`}>Vence</th>
-            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Unidad anterior</th><th className={thIzq}>Unidad nueva</th>
-            <th className={thIzq}>Proyecto</th><th className={thIzq}>Tipología anterior</th><th className={thIzq}>Tipología nueva</th><th className={thIzq}>Renueva</th>
+            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Un. anterior</th><th className={thIzq}>Un. nueva</th>
+            <th className={thIzq}>Tipología anterior</th><th className={thIzq}>Tipología nueva</th><th className={thIzq}>Renueva</th>
             <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
             <th className={th}>Superficie m²</th>
             <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>Nuevo UF</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
@@ -234,7 +234,6 @@ function Tabla({ filas, m2, tipos, ufs, proyecto }: { filas: Renovacion[]; m2: M
                 <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
                 <td className={`${fija} left-[9.5rem] px-2 py-1.5 font-semibold`}>{r.depto}</td>
                 <td className={`px-2 py-1.5 ${r.deptoNuevo && r.deptoNuevo !== r.depto ? cambia : r.deptoNuevo ? '' : 'text-slate-300'}`}>{r.deptoNuevo ?? '—'}</td>
-                <td className="px-2 py-1.5 whitespace-nowrap text-gris">{proyecto}</td>
                 <td className="px-2 py-1.5">{r.tipologia}</td>
                 <td className={`px-2 py-1.5 ${tipoNuevo && tipoNuevo !== r.tipologia ? cambia : tipoNuevo ? '' : 'text-slate-300'}`}>{tipoNuevo ?? '—'}</td>
                 <td className="px-2 py-1.5"><Estado r={r} /></td>
