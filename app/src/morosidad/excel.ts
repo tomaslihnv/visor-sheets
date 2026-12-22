@@ -45,11 +45,11 @@ export async function descargarMorosidad(m: Morosidad, { edificio, terminos }: {
   const desde = filas.length + 1 // primera fila de datos (1 = fila 1 de Excel)
   m.clientes.forEach((c, i) => {
     const r = desde + i, t = terminos.get(c.folio)
-    const monto = (v: number): CellObject => ({ type: Number, value: v, format: MONTO, textColor: DETALLE, height: ALTO })
+    const monto = (v: number, n: string): CellObject => ({ type: Number, value: v, format: MONTO, textColor: DETALLE, fontWeight: n === 'Canon + servicios' ? 'bold' : undefined, height: ALTO })
     // Total del cliente: suma de las columnas de meses con el mismo nombre (fila 6).
     const total = ([n]: (typeof PARTES)[number]): CellObject => ({
       type: 'Formula', value: `SUMIF($${letra(primera)}$6:$${letra(ultimaMes)}$6,"${n}",$${letra(primera)}${r}:$${letra(ultimaMes)}${r})`,
-      format: MONTO, textColor: TEXTO, fontWeight: n === 'Total' ? 'bold' : undefined, height: ALTO,
+      format: MONTO, textColor: TEXTO, fontWeight: n === 'Total' || n === 'Canon + servicios' ? 'bold' : undefined, height: ALTO,
     })
     filas.push([
       null,
@@ -58,7 +58,7 @@ export async function descargarMorosidad(m: Morosidad, { edificio, terminos }: {
       { value: c.folio, textColor: DETALLE, height: ALTO },
       fecha(t?.estimado ?? null), fecha(t?.real ?? null),
       { value: c.incobrable ? 'Sí' : undefined, textColor: DETALLE, height: ALTO },
-      ...c.meses.flatMap((d) => PARTES.map(([, valor]) => monto(valor(d)))),
+      ...c.meses.flatMap((d) => PARTES.map(([n, valor]) => monto(valor(d), n))),
       ...PARTES.map(total),
       // Meses con total mayor a cero (misma regla que la vista) y total / meses.
       { type: 'Formula', value: `COUNTIFS($${letra(primera)}$6:$${letra(ultimaMes)}$6,"Total",$${letra(primera)}${r}:$${letra(ultimaMes)}${r},">0")`, format: '0', textColor: TEXTO, height: ALTO },
