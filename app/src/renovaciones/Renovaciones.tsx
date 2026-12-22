@@ -4,7 +4,7 @@ import type { Edificio } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
 import { buscarColumna, texto } from '../datos/columnas'
 import { numero } from '../datos/numeros'
-import { fechaAPI, valorUF } from '../datos/uf'
+import { fechaAPI, valorUF, valoresUF } from '../datos/uf'
 import { clave } from '../datos/fechas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
@@ -21,16 +21,22 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
   const [tipologia, setTipologia] = useState('')
   const [filtro, setFiltro] = useState<EstadoRenovacion | null>(null)
-  // UF del día para las columnas en UF (mindicador.cl; puede tardar o no responder: queda "—").
-  const [uf, setUF] = useState<number | null>(null)
-  useEffect(() => { let vigente = true; valorUF(fechaAPI(new Date())).then((v) => vigente && setUF(v)); return () => { vigente = false } }, [])
 
   const filasVenc = 'datos' in venc ? venc.datos : []
   const buscar = useMemo(() => buscadorContratos('datos' in con ? con.datos : []), [con])
   const todas = useMemo(() => renovaciones(filasVenc, rango.desde, rango.hasta, buscar).filter((r) => !tipologia || r.tipologia === tipologia),
     [filasVenc, rango, buscar, tipologia])
   const resumen = useMemo(() => resumenPorMes(todas), [todas])
-  const m2 = useMemo(() => superficies('datos' in ea ? ea.datos : []), [ea])
+  // UF del inicio de cada contrato (mindicador.cl, con caché; puede tardar o no responder: queda "—").
+  const [ufs, setUFs] = useState<Record<string, number | null>>({})
+  useEffect(() => {
+    let vigente = true
+    const fechas = todas.flatMap((r) => [r.inicio, r.inicioNueva]).filter((d): d is Date => !!d).map(fechaAPI)
+    valoresUF(fechas).then((v) => vigente && setUFs((a) => ({ ...a, ...v })))
+    return () => { vigente = false }
+  }, [todas])
+  const m2 = useMemo(() => columnaEA('datos' in ea ? ea.datos : [], 'UTIL', numero), [ea])
+  const tipos = useMemo(() => columnaEA('datos' in ea ? ea.datos : [], 'TIPO', texto), [ea])
   // Próximos 6 meses (desde el actual) con cuántos contratos vencen en cada uno; tocar uno lo muestra.
   const proximos = useMemo(() => {
     const hoy = new Date()
@@ -44,7 +50,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const bajar = async () => {
     setBajando(true)
     try {
-      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), uf ?? valorUF(fechaAPI(new Date()))])
+      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
       await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf: valor },
         `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
     } finally { setBajando(false) }
@@ -106,7 +112,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
-                          <Tabla filas={delMes} m2={m2} uf={uf} proyecto={edificio.corto} />
+                          <Tabla filas={delMes} m2={m2} tipos={tipos} ufs={ufs} proyecto={edificio.corto} />
                         </>
                       )}
                     </div>
@@ -122,11 +128,12 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
 }
 
 // Superficie útil (m²) de cada unidad, de EA.
-function superficies(ea: Fila[]): Map<string, number> {
+// Unidad -> valor de una columna de Estatus Actual (UTIL = m² útiles, TIPO = tipología).
+function columnaEA<T>(ea: Fila[], nombre: string, leer: (v: string | undefined) => T | null): Map<string, T> {
   const h = Object.keys(ea[0] ?? {})
-  const u = buscarColumna(h, (k) => k === 'UNIDAD'), m2 = buscarColumna(h, (k) => k === 'UTIL')
-  const out = new Map<string, number>()
-  if (u && m2) for (const f of ea) { const v = numero(f[m2]); if (v) out.set(texto(f[u]), v) }
+  const u = buscarColumna(h, (k) => k === 'UNIDAD'), c = buscarColumna(h, (k) => k === nombre)
+  const out = new Map<string, T>()
+  if (u && c) for (const f of ea) { const v = leer(f[c]); if (v) out.set(texto(f[u]), v) }
   return out
 }
 
@@ -175,7 +182,8 @@ function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
 
 // Computador: las columnas de la planilla de cierre. Vence y Unidad quedan fijas al deslizar de lado; lo "nuevo"
 // solo aparece si PopEstate ya tiene el contrato renovado.
-function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; uf: number | null; proyecto: string }) {
+function Tabla({ filas, m2, tipos, ufs, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; tipos: Map<string, string>; ufs: Record<string, number | null>; proyecto: string }) {
+  const ufDe = (d: Date | null) => (d ? ufs[fechaAPI(d)] ?? null : null)
   const base = 'px-1.5 py-1.5 font-semibold whitespace-nowrap', th = `${base} text-right`, thIzq = `${base} text-left`
   const ancho1 = 'w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]' // ancho exacto: la columna Unidad queda fija justo después
   const grupo = 'border-x border-slate-200 bg-slate-100 px-2 py-1 text-center font-bold text-oscuro'
@@ -190,16 +198,16 @@ function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<strin
       <table className="w-full text-[13px] tabular-nums">
         <thead className="text-[11px] text-gris">
           <tr>
-            <th colSpan={5} className={`${fija} left-0`} />
-            <th colSpan={5} className={grupo}>Canon</th>
+            <th colSpan={7} className={`${fija} left-0`} />
+            <th colSpan={5} className={grupo}>Canon <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
-            <th colSpan={6} className={grupo}>GGCC</th>
+            <th colSpan={6} className={grupo}>GGCC <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
             <th />
           </tr>
           <tr className="border-b border-slate-200 uppercase">
             <th className={`${thIzq} ${fija} ${ancho1} left-0 pl-0`}>Vence</th>
-            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Unidad</th>
-            <th className={thIzq}>Proyecto</th><th className={thIzq}>Tipología</th><th className={thIzq}>Renueva</th>
+            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Unidad anterior</th><th className={thIzq}>Unidad nueva</th>
+            <th className={thIzq}>Proyecto</th><th className={thIzq}>Tipología anterior</th><th className={thIzq}>Tipología nueva</th><th className={thIzq}>Renueva</th>
             <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
             <th className={th}>Superficie m²</th>
             <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>Nuevo UF</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
@@ -208,16 +216,21 @@ function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<strin
         </thead>
         <tbody className="divide-y divide-slate-100">
           {filas.map((r, i) => {
-            const sup = m2.get(r.depto) ?? null, c = cifras(r, sup, uf)
+            // Lo nuevo (UF/m²) se mide con la superficie de la unidad nueva; distinto de la anterior se marca en ámbar.
+            const nueva = r.deptoNuevo ?? r.depto, sup = m2.get(r.depto) ?? null, supNueva = m2.get(nueva) ?? null
+            const tipoNuevo = r.deptoNuevo ? (r.deptoNuevo === r.depto ? r.tipologia : tipos.get(r.deptoNuevo) ?? '—') : null
+            const c = cifras(r, supNueva, ufDe(r.inicio), ufDe(r.inicioNueva)), cambia = 'font-semibold text-amber-700'
             return (
               <tr key={`${r.depto}-${i}`} className="group hover:bg-slate-50">
                 <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
                 <td className={`${fija} left-[9.5rem] px-2 py-1.5 font-semibold`}>{r.depto}</td>
+                <td className={`px-2 py-1.5 ${r.deptoNuevo && r.deptoNuevo !== r.depto ? cambia : r.deptoNuevo ? '' : 'text-slate-300'}`}>{r.deptoNuevo ?? '—'}</td>
                 <td className="px-2 py-1.5 whitespace-nowrap text-gris">{proyecto}</td>
                 <td className="px-2 py-1.5">{r.tipologia}</td>
+                <td className={`px-2 py-1.5 ${tipoNuevo && tipoNuevo !== r.tipologia ? cambia : tipoNuevo ? '' : 'text-slate-300'}`}>{tipoNuevo ?? '—'}</td>
                 <td className="px-2 py-1.5"><Estado r={r} /></td>
                 {celda(pesos(r.renta))}{celda(n(c.canonUF))}{celda(pesos(r.rentaNueva), 'font-semibold')}{celda(n(c.canonNuevoUFm2, 3))}{porc(c.aumentoCanon)}
-                {celda(n(sup, 1), 'text-gris')}
+                {celda(supNueva !== null && sup !== null && supNueva !== sup ? `${n(sup, 1)} → ${n(supNueva, 1)}` : n(sup ?? supNueva, 1), 'text-gris')}
                 {celda(pesos(r.ggcc))}{celda(n(c.ggccUF))}{celda(pesos(r.ggccNueva), 'font-semibold')}{celda(n(c.ggccNuevoUF))}{celda(n(c.ggccUFm2, 3))}{porc(c.aumentoGGCC)}
                 {porc(c.aumentoTotal, true)}
               </tr>
@@ -235,7 +248,7 @@ function Tarjetita({ r, m2 }: { r: Renovacion; m2?: number }) {
   return (
     <li className="py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold">{r.depto} <span className="text-xs font-normal text-gris">· {r.tipologia}{m2 ? ` · ${m2.toLocaleString('es-CL')} m²` : ''}</span></p>
+        <p className="font-semibold">{r.depto}{r.deptoNuevo && r.deptoNuevo !== r.depto && <span className="text-amber-700"> → {r.deptoNuevo}</span>} <span className="text-xs font-normal text-gris">· {r.tipologia}{m2 ? ` · ${m2.toLocaleString('es-CL')} m²` : ''}</span></p>
         <Estado r={r} />
       </div>
       <p className="truncate text-sm">{r.titular || '—'}</p>
