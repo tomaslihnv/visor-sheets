@@ -57,7 +57,7 @@ describe('renovaciones', () => {
     expect(tipos).toEqual(['S', '1D-1B'])
     expect(meses.map((m) => m.etiqueta)).toEqual(['noviembre 2026', 'diciembre 2026', 'enero 2027', 'febrero 2027'])
     const nov = Object.fromEntries(meses[0].filas.map((f) => [f.nombre, [...f.n, f.total]]))
-    expect(nov).toEqual({ 'No contesta': [0, 0, 0], 'No renueva': [1, 0, 1], Renueva: [0, 0, 0], 'No se le ha preguntado': [0, 0, 0], Total: [1, 0, 1] })
+    expect(nov).toEqual({ 'No contesta': [0, 0, 0], 'No renueva': [1, 0, 1], Renueva: [0, 0, 0], 'No se le ha preguntado': [0, 0, 0], 'Vencido sin cierre': [0, 0, 0], Total: [1, 0, 1] })
     expect(meses[2].filas.find((f) => f.nombre === 'Renueva')).toEqual({ nombre: 'Renueva', n: [0, 1], total: 1 })
   })
   it('cifras de cierre como en la planilla', () => {
@@ -94,6 +94,15 @@ describe('renovaciones', () => {
       { 'Depto.': '15', RUT: '1-9', 'F. Inicio': '01/03/2025', 'F. Venc.': '28/02/2026', 'Canon Dpto.': '$ 300.000' }, // anterior
     ]
     expect(buscadorContratos(con)('7', new Date(2026, 11, 31))?.siguiente).toMatchObject({ depto: '12', renta: 560000 })
+  })
+  it('vencido sin evento ni respuesta: vencido sin cierre; si aún no vence, no se le ha preguntado', () => {
+    const venc = [
+      { Fecha: '30/09/2026', 'Depto.': '822', 'Evento de Término': '' },
+      { Fecha: '30/09/2026', 'Depto.': '823', 'Evento de Término': 'R' },
+      { Fecha: '31/01/2027', 'Depto.': '824', 'Evento de Término': '' },
+    ]
+    const r = renovaciones(venc, '2026-09-01', '2027-01-31', undefined, new Date(2026, 11, 22))
+    expect(r.map((x) => x.estado)).toEqual(['vencido', 'renueva', 'sinRespuesta'])
   })
   it('plazo en palabras', () => {
     expect([0, 1, -1, 5, -3].map(plazo)).toEqual(['hoy', 'mañana', 'ayer', 'en 5 días', 'hace 3 días'])

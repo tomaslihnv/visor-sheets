@@ -37,8 +37,10 @@ export function atajosDias(hoy = new Date()): AtajoDias[] {
 
 // Dos fuentes: el evento de término de VENC (lo que pasó, lo escribe la sincronización) y, mientras no exista,
 // la respuesta del residente que el equipo anota en "Datos manuales" (I. Contratos, columna "Estado de renovación").
-export type EstadoRenovacion = 'sinRespuesta' | 'noContesta' | 'vaARenovar' | 'noVaARenovar' | 'renueva' | 'noRenueva' | 'salida' | 'otro'
+// "vencido": ya pasó la fecha y no hay evento ni respuesta: PopEstate lo sigue teniendo activo, sin renovación ni término.
+export type EstadoRenovacion = 'vencido' | 'sinRespuesta' | 'noContesta' | 'vaARenovar' | 'noVaARenovar' | 'renueva' | 'noRenueva' | 'salida' | 'otro'
 export const ESTADOS: Record<EstadoRenovacion, { nombre: string; color: string }> = {
+  vencido: { nombre: 'Vencido sin cierre en PopEstate', color: '#dc2626' },
   sinRespuesta: { nombre: 'No se le ha preguntado', color: COLORES.porDefinir },
   noContesta: { nombre: 'No contesta', color: '#facc15' },
   vaARenovar: { nombre: 'Dice que renueva', color: '#86efac' },
@@ -122,8 +124,9 @@ export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, buscar: Busca
     const fecha = leerFecha(f[col.fecha!])
     if (!fecha || iso(fecha) < desde || iso(fecha) > hasta) continue
     const evento = v(f, col.evento), depto = v(f, col.depto), c = buscar(depto, fecha), manual = c?.manual ?? ''
-    const estado = estadoDe(evento, manual), nuevo = estado === 'renueva' ? c?.siguiente : null
-    filas.push({ fecha, dias: Math.round((+fecha - +cero) / 864e5), depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), evento, manual, estado,
+    const dias = Math.round((+fecha - +cero) / 864e5), e = estadoDe(evento, manual), estado = e === 'sinRespuesta' && dias < 0 ? 'vencido' : e
+    const nuevo = estado === 'renueva' ? c?.siguiente : null
+    filas.push({ fecha, dias, depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), evento, manual, estado,
       renta: c?.renta ?? null, ggcc: c?.ggcc ?? null, rentaNueva: nuevo?.renta ?? null, ggccNueva: nuevo?.ggcc ?? null,
       inicio: c?.inicio ?? null, inicioNueva: nuevo?.inicio ?? null, deptoNuevo: nuevo?.depto ?? null })
   }
@@ -134,10 +137,10 @@ export const plazo = (dias: number) => (dias === 0 ? 'hoy' : dias === 1 ? 'maña
 
 // Cuadro por mes: estado (agrupado como lo pide el equipo) × tipología. "No renueva" junta lo que dijo el residente,
 // lo que ya pasó y las salidas anticipadas; "No se le ha preguntado" son los que aún no tienen respuesta ni evento.
-export const GRUPOS = ['No contesta', 'No renueva', 'Renueva', 'No se le ha preguntado'] as const
+export const GRUPOS = ['No contesta', 'No renueva', 'Renueva', 'No se le ha preguntado', 'Vencido sin cierre'] as const
 const GRUPO: Record<EstadoRenovacion, (typeof GRUPOS)[number]> = {
   noContesta: 'No contesta', noVaARenovar: 'No renueva', noRenueva: 'No renueva', salida: 'No renueva',
-  vaARenovar: 'Renueva', renueva: 'Renueva', sinRespuesta: 'No se le ha preguntado', otro: 'No se le ha preguntado',
+  vaARenovar: 'Renueva', renueva: 'Renueva', sinRespuesta: 'No se le ha preguntado', otro: 'No se le ha preguntado', vencido: 'Vencido sin cierre',
 }
 export interface FilaResumen { nombre: string; n: number[]; total: number }
 export interface ResumenMes { mes: ClaveMes; etiqueta: string; filas: FilaResumen[] } // la última fila es el total
