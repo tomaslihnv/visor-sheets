@@ -67,28 +67,41 @@ export interface Renovacion {
   renta: number | null; ggcc: number | null // del contrato que vence
   rentaNueva: number | null; ggccNueva: number | null // del contrato siguiente, solo si ya se renovó (evento R en VENC)
   inicio: Date | null; inicioNueva: Date | null // F. Inicio de cada contrato: su UF convierte los montos
+  deptoNuevo: string | null // depto. del contrato siguiente (otro si fue renovación con cambio de unidad, R (CU))
 }
 
 // Datos del contrato (I. Contratos) que vence ese mes en ese depto.; si no calza ninguno, el último del depto.
 // Así el canon y la respuesta son los del contrato que vence, aunque ya exista la fila de la renovación.
 // La respuesta queda vacía si la columna "Estado de renovación" aún no existe.
-// "siguiente": el contrato que viene después en la hoja para ese depto. (la renovación, si existe).
-interface Montos { renta: number | null; ggcc: number | null; inicio: Date | null }
+// "siguiente": la renovación. Como en la planilla (CP/CQ), el contrato del mismo RUT que parte después y a lo más 31 días
+// antes del vencimiento, aunque sea en otro depto. (cambio de unidad); sin RUT, el que sigue en la hoja para ese depto.
+interface Montos { depto: string; renta: number | null; ggcc: number | null; inicio: Date | null }
 export type BuscarContrato = (depto: string, fecha: Date) => (Montos & { manual: string; siguiente: Montos | null }) | undefined
 export function buscadorContratos(contratos: Fila[]): BuscarContrato {
   const h = Object.keys(contratos[0] ?? {})
   const col = buscarColumna(h, (k) => k.includes('ESTADO DE RENOVACION'))
   const colGGCC = buscarColumna(h, (k) => k.includes('GGCC') && k.includes('DEPTO'), (k) => k.includes('GGCC'))
   const colInicio = buscarColumna(h, (k) => k.replace(/[\s.]/g, '') === 'FINICIO', (k) => k.includes('INICIO'))
-  const montos = (c: Contrato): Montos => ({ renta: numero(c.renta), ggcc: colGGCC ? numero(c.fila[colGGCC]) : null, inicio: colInicio ? leerFecha(c.fila[colInicio]) : null })
+  const colRut = buscarColumna(h, (k) => k === 'RUT')
+  const ini = (c: Contrato) => (colInicio ? leerFecha(c.fila[colInicio]) : null), rut = (c: Contrato) => (colRut ? texto(c.fila[colRut]) : '')
+  const montos = (c: Contrato): Montos => ({ depto: c.unidad, renta: numero(c.renta), ggcc: colGGCC ? numero(c.fila[colGGCC]) : null, inicio: ini(c) })
+  const todos = contratosDe(contratos)
+  const siguienteDe = (c: Contrato, l: Contrato[], fin: Date) => {
+    const r = rut(c), desde = ini(c)
+    if (r) {
+      const otros = todos.filter((x) => { const i = ini(x); return x !== c && rut(x) === r && i && (!desde || i > desde) && +i >= +fin - 31 * 864e5 })
+      if (otros.length) return otros.reduce((a, b) => (ini(b)! < ini(a)! ? b : a))
+    }
+    return l[l.indexOf(c) + 1]
+  }
   const por = new Map<string, Contrato[]>()
-  for (const c of contratosDe(contratos)) por.set(c.unidad, [...(por.get(c.unidad) ?? []), c])
+  for (const c of todos) por.set(c.unidad, [...(por.get(c.unidad) ?? []), c])
   const mes = (d: Date) => d.getFullYear() * 12 + d.getMonth()
   return (depto, fecha) => {
     const l = por.get(depto)
     if (!l) return undefined
     const c = [...l].reverse().find((x) => x.termino && mes(x.termino) === mes(fecha)) ?? l[l.length - 1]
-    const sig = l[l.indexOf(c) + 1]
+    const sig = siguienteDe(c, l, fecha)
     return { ...montos(c), manual: col ? texto(c.fila[col]) : '', siguiente: sig ? montos(sig) : null }
   }
 }
@@ -112,7 +125,7 @@ export function renovaciones(venc: Fila[], desde: Dia, hasta: Dia, buscar: Busca
     const estado = estadoDe(evento, manual), nuevo = estado === 'renueva' ? c?.siguiente : null
     filas.push({ fecha, dias: Math.round((+fecha - +cero) / 864e5), depto, tipologia: v(f, col.tipologia), titular: v(f, col.titular), evento, manual, estado,
       renta: c?.renta ?? null, ggcc: c?.ggcc ?? null, rentaNueva: nuevo?.renta ?? null, ggccNueva: nuevo?.ggcc ?? null,
-      inicio: c?.inicio ?? null, inicioNueva: nuevo?.inicio ?? null })
+      inicio: c?.inicio ?? null, inicioNueva: nuevo?.inicio ?? null, deptoNuevo: nuevo?.depto ?? null })
   }
   return filas.sort((x, y) => +x.fecha - +y.fecha || x.depto.localeCompare(y.depto, 'es', { numeric: true }))
 }
