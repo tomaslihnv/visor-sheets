@@ -4,6 +4,7 @@ import { saludo, nombreDe } from './ui/saludo'
 import { EDIFICIOS } from './edificios'
 import { Pildora } from './ui/Pildora'
 import { salir } from './auth'
+import { Renovaciones } from './renovaciones/Renovaciones'
 import { EvolucionArriendos } from './indicadores/evolucionArriendos/Grafico'
 import { StackingPlan } from './stacking/StackingPlan'
 import { GraficoAntiguedad, GraficoDesglose, GraficoEntrada, GraficoFlujo, GraficoMotivo, GraficoNetos, GraficoRenewal, GraficoSalidas, GraficoVencimientos } from './indicadores/evolucion/Graficos'
@@ -22,6 +23,7 @@ const PESTANAS = [
   { id: 'estac', nombre: 'Estacionamientos' },
   { id: 'bodegas', nombre: 'Bodegas' },
   { id: 'venc', nombre: 'Vencimientos' },
+  { id: 'renovaciones', nombre: 'Renovaciones' },
   { id: 'sal', nombre: 'Salidas' },
   { id: 'reparaciones', nombre: 'Reparaciones' },
   { id: 'caracterizacion', nombre: 'Caracterización' },
@@ -116,6 +118,7 @@ export function App({ usuario }: { usuario: User }) {
         {pestana === 'estac' && <TablaHoja key={edificio.id} edificio={edificio} hoja="est" />}
         {pestana === 'bodegas' && <TablaHoja key={edificio.id} edificio={edificio} hoja="bod" />}
         {pestana === 'venc' && <TablaHoja key={edificio.id} edificio={edificio} hoja="venc" />}
+        {pestana === 'renovaciones' && <Renovaciones key={edificio.id} edificio={edificio} />}
         {pestana === 'sal' && <TablaHoja key={edificio.id} edificio={edificio} hoja="sal" />}
         {pestana === 'reparaciones' && <Reparaciones key={edificio.id} edificio={edificio} />}
         {pestana === 'caracterizacion' && <Caracterizacion key={edificio.id} edificio={edificio} />}
