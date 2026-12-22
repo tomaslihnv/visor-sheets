@@ -56,3 +56,15 @@ export function morosidad(liq: Liquidacion[], hoy = new Date()): Morosidad {
   for (const c of clientes) { c.meses.forEach((d, i) => sumar(totales[i], d)); sumar(total, c.total) }
   return { meses: meses.map((mes) => ({ mes, etiqueta: etiquetaMes(mes) })), clientes, totales, total }
 }
+
+// Término de cada contrato según I. Contratos: el período más reciente (las renovaciones "FOLIO / Anexo n" van después
+// en la hoja). Estimado = F. Venc.; real = F. Termino (vacía si sigue vigente).
+export function terminos(contratos: Fila[]): Map<string, { estimado: Date | null; real: Date | null }> {
+  const out = new Map<string, { estimado: Date | null; real: Date | null }>()
+  const col = (f: Fila, ...ks: string[]) => { const k = Object.keys(f).find((x) => ks.includes(x.trim())); return k ? f[k] : '' }
+  for (const f of contratos) {
+    const folio = texto(col(f, 'Folio PopEstate')).split('/')[0].trim()
+    if (folio) out.set(folio, { estimado: leerFecha(col(f, 'F. Venc.')), real: leerFecha(col(f, 'F. Termino', 'F. Término')) })
+  }
+  return out
+}
