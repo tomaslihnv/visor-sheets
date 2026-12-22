@@ -22,6 +22,7 @@ const PESTANAS = {
   contratos: 'I. Contratos | Deptos.',
   reparacion: 'Reparación',
   uf: 'UF', // valor diario (SII): la UF de inicio de cada contrato en Renovaciones
+  morosidad: '_Morosidad', // oculta: una fila por liquidación de PopEstate (la escribe la sincronización)
 }
 
 const DOMINIOS = ['situ.cl', 'insiturentas.cl']
