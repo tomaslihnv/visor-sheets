@@ -1,5 +1,5 @@
-// Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en canon + servicios
-// e interés, con el total del cliente a la derecha (más meses adeudados y promedio por mes) y los totales abajo.
+// Morosidad: por cliente (contrato), lo que sigue impago hoy de cada mes de vencimiento, separado en canon, servicios
+// (y su suma) e interés, con el total del cliente a la derecha (más meses adeudados y promedio por mes) y los totales abajo.
 import { Fragment, useMemo, useState } from 'react'
 import { BotonExcel } from '../ui/BotonExcel'
 import type { Edificio } from '../edificios'
@@ -13,8 +13,11 @@ import { liquidaciones, mesesAdeudados, morosidad, rangoDisponible, terminos, ty
 
 const pesos = (v: number) => (v ? `$ ${Math.round(v).toLocaleString('es-CL')}` : '—')
 const fecha = (d: Date | null) => (d ? d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '—')
-// Canon + servicios: arriendo, gasto común, otros cargos y servicios (todo menos el interés).
-const PARTES = [['Canon + servicios', (d: Desglose) => d.total - d.interes], ['Interés', (d: Desglose) => d.interes], ['Total', (d: Desglose) => d.total]] as const
+// Canon: arriendo, gasto común y otros cargos. Canon + servicios: todo menos el interés.
+const PARTES = [
+  ['Canon', (d: Desglose) => d.cupon], ['Servicios', (d: Desglose) => d.servicios],
+  ['Canon + servicios', (d: Desglose) => d.cupon + d.servicios], ['Interés', (d: Desglose) => d.interes], ['Total', (d: Desglose) => d.total],
+] as const
 
 // Celdas de un mes (o del total). La primera lleva borde a la izquierda para separar los grupos. El total del
 // cliente suma dos: cantidad de meses adeudados y total / meses.
@@ -84,8 +87,8 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
               <thead className="sticky top-0 z-20 bg-white text-[11px] text-gris shadow-[inset_0_-1px_0_0_#e2e8f0]">
                 <tr>
                   <th className={`${fija} left-0`} /><th colSpan={4} />
-                  {m.meses.map((x) => <th key={x.mes} colSpan={3} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
-                  <th colSpan={5} className={`${grupo} bg-slate-100`}>Total</th>
+                  {m.meses.map((x) => <th key={x.mes} colSpan={PARTES.length} className={`${grupo} capitalize`}>{x.etiqueta}</th>)}
+                  <th colSpan={PARTES.length + 2} className={`${grupo} bg-slate-100`}>Total</th>
                 </tr>
                 <tr className="uppercase">
                   <th className={`${th} ${fija} left-0 pl-0 text-left`}>Unidad</th>

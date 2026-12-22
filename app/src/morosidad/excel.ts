@@ -1,4 +1,4 @@
-// Excel de morosidad: la misma tabla de la vista (por cliente y mes de vencimiento: canon + servicios, interés y total;
+// Excel de morosidad: la misma tabla de la vista (por cliente y mes de vencimiento: canon, servicios, canon + servicios, interés y total;
 // en el total del cliente, además, meses adeudados y total / mes).
 // Estilo de hoja de detalle del equipo: banda #2E3338 con título, Roboto 9, encabezado oscuro, sin cuadrícula.
 // Total de cada cliente y fila de totales con fórmulas. La librería se carga recién al descargar.
@@ -7,7 +7,10 @@ import type { Desglose, Morosidad } from './datos'
 
 const BANDA = '#2E3338', TEXTO = '#2D3334', ETIQUETA = '#40494A', DETALLE = '#5C696B'
 const MONTO = '#,##0;(#,##0);-', FECHA = 'dd-mm-yyyy'
-const PARTES = [['Canon + servicios', (d: Desglose) => d.total - d.interes], ['Interés', (d: Desglose) => d.interes], ['Total', (d: Desglose) => d.total]] as const
+const PARTES = [
+  ['Canon', (d: Desglose) => d.cupon], ['Servicios', (d: Desglose) => d.servicios],
+  ['Canon + servicios', (d: Desglose) => d.cupon + d.servicios], ['Interés', (d: Desglose) => d.interes], ['Total', (d: Desglose) => d.total],
+] as const
 const N = PARTES.length
 const FIJAS = ['Unidad', 'Titular', 'Folio', 'Término estimado', 'Término real', 'Incobrable'] // desde la columna B
 const ALTO = 15
@@ -36,7 +39,7 @@ export async function descargarMorosidad(m: Morosidad, { edificio, terminos }: {
     bandaFila(),
     [null],
     // Fila 5: meses (cada uno sobre sus columnas) y Total. Fila 6: nombres de columna.
-    [null, ...FIJAS.map(() => enc('')), ...m.meses.flatMap((x) => [enc(x.etiqueta, 'center', N), null, null]), enc('Total', 'center', N + 2), null, null, null, null],
+    [null, ...FIJAS.map(() => enc('')), ...m.meses.flatMap((x) => [enc(x.etiqueta, 'center', N), ...Array<null>(N - 1).fill(null)]), enc('Total', 'center', N + 2), ...Array<null>(N + 1).fill(null)],
     [null, ...FIJAS.map((f, i) => enc(f, i === 0 ? 'center' : 'left')), ...grupos.flatMap(() => PARTES.map(([n]) => enc(n))), enc('Meses adeudados'), enc('Total / mes')],
   ]
   const desde = filas.length + 1 // primera fila de datos (1 = fila 1 de Excel)
