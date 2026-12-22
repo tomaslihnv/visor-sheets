@@ -96,7 +96,17 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
             ))}
           </div>
           {!todas.length ? <Mensaje>Nadie vence en este rango.</Mensaje> : (
-            // Un bloque por mes: su cuadro (estado × tipología) al lado de sus unidades, para leerlos juntos.
+            <>
+            {/* Cuadros de todos los meses juntos arriba, para compararlos; si no caben, se deslizan de lado. */}
+            <div className="mb-6 flex snap-x gap-4 overflow-x-auto pb-2">
+              {resumen.meses.map((m) => (
+                <div key={m.mes} className="min-w-[20rem] shrink-0 snap-start">
+                  <p className="mb-1.5 text-sm font-bold capitalize text-oscuro">{m.etiqueta}</p>
+                  <Cuadro tipos={resumen.tipos} filas={m.filas} />
+                </div>
+              ))}
+            </div>
+            {/* Debajo, las unidades de cada mes. */}
             <div className="space-y-8">
               {resumen.meses.map((m) => {
                 const delMes = filas.filter((r) => clave(r.fecha.getFullYear(), r.fecha.getMonth()) === m.mes)
@@ -107,8 +117,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       <span className="text-base font-bold capitalize text-oscuro">{m.etiqueta}</span>
                       <span className="text-xs text-gris">{total} {total === 1 ? 'vence' : 'vencen'}{filtro ? ` · ${delMes.length} ${ESTADOS[filtro].nombre.toLowerCase()}` : ''}</span>
                     </h3>
-                    <div className="space-y-4">
-                      <Cuadro tipos={resumen.tipos} filas={m.filas} />
+                    <div>
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
@@ -120,6 +129,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                 )
               })}
             </div>
+            </>
           )}
         </>
       )}
@@ -127,7 +137,6 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   )
 }
 
-// Superficie útil (m²) de cada unidad, de EA.
 // Unidad -> valor de una columna de Estatus Actual (UTIL = m² útiles, TIPO = tipología).
 function columnaEA<T>(ea: Fila[], nombre: string, leer: (v: string | undefined) => T | null): Map<string, T> {
   const h = Object.keys(ea[0] ?? {})
@@ -154,7 +163,7 @@ const pct = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1).replace('.
 // Cuadro del mes: estado × tipología, con totales.
 function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
   return (
-    <div className="max-w-md overflow-x-auto rounded-xl ring-1 ring-slate-200">
+    <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200">
       <table className="w-full text-xs tabular-nums">
         <thead className="bg-slate-50 text-gris">
           <tr>
