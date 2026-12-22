@@ -1,5 +1,5 @@
 // Renovaciones: residentes cuyo contrato vence en un rango de días (hoja Vencimientos), con el estado de su renovación.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
 import { buscarColumna, texto } from '../datos/columnas'
@@ -17,6 +17,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const venc = useHoja(edificio, 'venc')
   const con = useHoja(edificio, 'contratos')
   const ea = useHoja(edificio, 'estatus')
+  const hojaUF = useHoja(edificio, 'uf')
   const atajos = useMemo(() => atajosDias(), [])
   const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
   const [tipologia, setTipologia] = useState('')
@@ -27,14 +28,18 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const todas = useMemo(() => renovaciones(filasVenc, rango.desde, rango.hasta, buscar).filter((r) => !tipologia || r.tipologia === tipologia),
     [filasVenc, rango, buscar, tipologia])
   const resumen = useMemo(() => resumenPorMes(todas), [todas])
-  // UF del inicio de cada contrato (mindicador.cl, con caché; puede tardar o no responder: queda "—").
+  // UF del inicio de cada contrato: de la pestaña UF de la planilla (SII). Solo lo que no esté ahí (o si la pestaña
+  // no carga) se pide a mindicador.cl, que puede tardar o no responder: queda "—".
+  const ufPlanilla = useMemo(() => new Map('datos' in hojaUF ? hojaUF.datos.map((f) => [f.fecha, numero(f.valor)] as const) : []), [hojaUF])
   const [ufs, setUFs] = useState<Record<string, number | null>>({})
   useEffect(() => {
+    if (hojaUF.cargando) return
     let vigente = true
-    const fechas = todas.flatMap((r) => [r.inicio, r.inicioNueva]).filter((d): d is Date => !!d).map(fechaAPI)
-    valoresUF(fechas).then((v) => vigente && setUFs((a) => ({ ...a, ...v })))
+    const fechas = todas.flatMap((r) => [r.inicio, r.inicioNueva]).filter((d): d is Date => !!d).map(fechaAPI).filter((f) => !ufPlanilla.get(f))
+    if (fechas.length) valoresUF(fechas).then((v) => vigente && setUFs((a) => ({ ...a, ...v })))
     return () => { vigente = false }
-  }, [todas])
+  }, [todas, hojaUF.cargando, ufPlanilla])
+  const ufDe = useCallback((d: Date | null) => (d ? ufPlanilla.get(fechaAPI(d)) ?? ufs[fechaAPI(d)] ?? null : null), [ufPlanilla, ufs])
   const m2 = useMemo(() => columnaEA('datos' in ea ? ea.datos : [], 'UTIL', numero), [ea])
   const tipos = useMemo(() => columnaEA('datos' in ea ? ea.datos : [], 'TIPO', texto), [ea])
   // Próximos 6 meses (desde el actual) con cuántos contratos vencen en cada uno; tocar uno lo muestra.
@@ -121,7 +126,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
-                          <Tabla filas={delMes} m2={m2} tipos={tipos} ufs={ufs} />
+                          <Tabla filas={delMes} m2={m2} tipos={tipos} ufDe={ufDe} />
                         </>
                       )}
                     </div>
@@ -191,8 +196,7 @@ function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
 
 // Computador: las columnas de la planilla de cierre. Vence y Unidad quedan fijas al deslizar de lado; lo "nuevo"
 // solo aparece si PopEstate ya tiene el contrato renovado.
-function Tabla({ filas, m2, tipos, ufs }: { filas: Renovacion[]; m2: Map<string, number>; tipos: Map<string, string>; ufs: Record<string, number | null> }) {
-  const ufDe = (d: Date | null) => (d ? ufs[fechaAPI(d)] ?? null : null)
+function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string, number>; tipos: Map<string, string>; ufDe: (d: Date | null) => number | null }) {
   const base = 'px-1.5 py-1.5 font-semibold whitespace-nowrap', th = `${base} text-right`, thIzq = `${base} text-left`
   const ancho1 = 'w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]' // ancho exacto: la columna Unidad queda fija justo después
   const grupo = 'border-x border-slate-200 bg-slate-100 px-2 py-1 text-center font-bold text-oscuro'

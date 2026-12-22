@@ -11,7 +11,7 @@ const PLANILLAS = {
   tm: '1Vjqzxz5K74Btim7oPDhdVXnNAkZdbxYq3XkXJBOu2Vc', // 2. Rent Roll Tomás Moro (automático)
 }
 
-// Hoja del visor → pestaña. Solo estas se entregan: Pendientes, Datos manuales, UF, etc. no salen.
+// Hoja del visor → pestaña. Solo estas se entregan: Pendientes, Datos manuales, etc. no salen.
 const PESTANAS = {
   estatus: 'EA',
   evolucion: 'Evolución',
@@ -21,6 +21,7 @@ const PESTANAS = {
   sal: 'SAL',
   contratos: 'I. Contratos | Deptos.',
   reparacion: 'Reparación',
+  uf: 'UF', // valor diario (SII): la UF de inicio de cada contrato en Renovaciones
 }
 
 const DOMINIOS = ['situ.cl', 'insiturentas.cl']
