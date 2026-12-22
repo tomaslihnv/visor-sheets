@@ -7,14 +7,14 @@ export function Tarjeta({ titulo, subtitulo, controles, exportable, children }: 
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 pb-4">
-        <div>
+        <div className="max-sm:order-first max-sm:min-w-0 max-sm:basis-[calc(100%-3.5rem)]">
           <h2 className="text-base font-bold">{titulo}</h2>
           {subtitulo && <p className="mt-0.5 text-sm text-gris">{subtitulo}</p>}
         </div>
         {(controles || exportable) && (
-          <div className="flex flex-wrap items-center gap-3 text-xs text-gris">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-gris max-sm:contents">
             {controles}
-            {exportable && <BotonExportar titulo={titulo} grafico={grafico}>{children}</BotonExportar>}
+            {exportable && <span className="max-sm:order-first max-sm:self-start"><BotonExportar titulo={titulo} grafico={grafico}>{children}</BotonExportar></span>}
           </div>
         )}
       </header>

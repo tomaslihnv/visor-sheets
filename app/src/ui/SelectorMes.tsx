@@ -1,6 +1,6 @@
 // Selectores de mes con el diseño de los de Meta Ads: atajos a la izquierda, calendario a la derecha y
 // Cancelar / Actualizar. Los datos son mensuales, así que se elige por mes (no por día).
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { clave, sumarMeses, type ClaveMes } from '../datos/fechas'
 
@@ -8,7 +8,7 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 const texto = (m: ClaveMes) => { const [a, mm] = m.split('-'); return `${MESES[+mm - 1]} ${a}` }
 const año = (m: ClaveMes) => +m.slice(0, 4)
 
-export interface Atajo { nombre: string; desde: ClaveMes; hasta: ClaveMes }
+export interface Atajo { nombre: string; desde: ClaveMes; hasta: ClaveMes; grupo?: string }
 
 function Disparador({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
@@ -32,7 +32,7 @@ function Panel({ children }: { children: ReactNode }) {
     <Popover.Portal>
       {/* Sin foco automático en el primer atajo: con mouse se ve como un recuadro suelto. */}
       <Popover.Content align="start" sideOffset={6} collisionPadding={12} onOpenAutoFocus={(e) => e.preventDefault()}
-        className="z-50 w-[calc(100vw-24px)] overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-slate-200 outline-none sm:w-auto">
+        className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[calc(100vw-24px)] overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-slate-200 outline-none sm:w-auto">
         {children}
       </Popover.Content>
     </Popover.Portal>
@@ -41,15 +41,18 @@ function Panel({ children }: { children: ReactNode }) {
 
 function Atajos({ atajos, elegido, onElegir }: { atajos: Atajo[]; elegido: (a: Atajo) => boolean; onElegir: (a: Atajo) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2 sm:w-56 sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
-      {atajos.map((a) => (
-        <button key={a.nombre} onClick={() => onElegir(a)}
+    <div className="flex flex-wrap gap-1 border-b border-slate-100 p-2 sm:w-56 sm:flex-nowrap sm:flex-col sm:overflow-y-auto sm:border-r sm:border-b-0">
+      {atajos.map((a, i) => (
+        <Fragment key={a.nombre}>
+        {a.grupo && a.grupo !== atajos[i - 1]?.grupo && <p className="w-full px-2.5 pt-2 pb-0.5 text-[10px] font-semibold tracking-wide text-gris-claro uppercase first:pt-0.5">{a.grupo}</p>}
+        <button onClick={() => onElegir(a)}
           className={`flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-acento/40 ${elegido(a) ? 'bg-slate-100 font-medium text-oscuro' : 'text-gris hover:bg-slate-50'}`}>
           <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${elegido(a) ? 'border-acento' : 'border-slate-300'}`}>
             {elegido(a) && <span className="h-2 w-2 rounded-full bg-acento" />}
           </span>
           {a.nombre}
         </button>
+        </Fragment>
       ))}
     </div>
   )
@@ -90,17 +93,17 @@ function Flecha({ dir, onClick, disabled }: { dir: 'izq' | 'der'; onClick: () =>
   )
 }
 
-function Pie({ resumen, onCancelar, onActualizar, listo }: { resumen: string; onCancelar: () => void; onActualizar: () => void; listo: boolean }) {
+function Pie({ resumen, onCancelar, onActualizar, listo, nota = 'Meses según la hoja de cada edificio' }: { resumen: string; onCancelar: () => void; onActualizar: () => void; listo: boolean; nota?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
-      <div className="mr-auto">
+    <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-slate-100 bg-white px-4 py-3">
+      <div className="w-full sm:mr-auto sm:w-auto">
         <p className="text-sm font-medium text-oscuro">{resumen}</p>
-        <p className="text-[11px] text-gris">Meses según la hoja de cada edificio</p>
+        <p className="text-[11px] text-gris">{nota}</p>
       </div>
       <Popover.Close asChild>
-        <button onClick={onCancelar} className="rounded-lg border border-slate-300 px-4 py-1.5 text-sm font-medium text-oscuro hover:bg-slate-50">Cancelar</button>
+        <button onClick={onCancelar} className="flex-1 rounded-lg border border-slate-300 px-4 py-1.5 sm:flex-none text-sm font-medium text-oscuro hover:bg-slate-50">Cancelar</button>
       </Popover.Close>
-      <button onClick={onActualizar} disabled={!listo} className="rounded-lg bg-acento px-4 py-1.5 text-sm font-medium text-white hover:bg-acento-fuerte disabled:opacity-40">Actualizar</button>
+      <button onClick={onActualizar} disabled={!listo} className="flex-1 rounded-lg bg-acento px-4 py-1.5 sm:flex-none text-sm font-medium text-white hover:bg-acento-fuerte disabled:opacity-40">Actualizar</button>
     </div>
   )
 }
@@ -194,6 +197,47 @@ export function SelectorMes({ etiqueta, valor, min, max, atajos = [], onChange }
           </div>
         </div>
         <Pie resumen={texto(borrador)} listo onCancelar={() => setAbierto(false)} onActualizar={() => { onChange(borrador); setAbierto(false) }} />
+      </Panel>
+    </Popover.Root>
+  )
+}
+
+// Rango de días ('aaaa-mm-dd'): atajos a la izquierda y, a mano, dos fechas con el calendario del navegador
+// (en el celular abre el selector nativo del teléfono).
+const textoDia = (d: string) => { const [a, m, dd] = d.split('-'); return `${+dd} ${MESES[+m - 1]} ${a}` }
+export function SelectorDias({ etiqueta, desde, hasta, atajos, onChange }: {
+  etiqueta: string
+  desde: string
+  hasta: string
+  atajos: Atajo[]
+  onChange: (desde: string, hasta: string) => void
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const [b, setB] = useState({ desde, hasta })
+  const abrir = (v: boolean) => { setAbierto(v); if (v) setB({ desde, hasta }) }
+  const listo = !!b.desde && !!b.hasta && b.desde <= b.hasta
+  const actual = atajos.find((x) => x.desde === desde && x.hasta === hasta)
+  const fecha = (k: 'desde' | 'hasta', nombre: string) => (
+    <label className="flex flex-col gap-1 text-xs font-medium text-gris">
+      {nombre}
+      <input type="date" value={b[k]} onChange={(e) => setB((x) => ({ ...x, [k]: e.target.value }))}
+        className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-oscuro focus:border-acento focus:ring-2 focus:ring-acento/15 focus:outline-none" />
+    </label>
+  )
+  return (
+    <Popover.Root open={abierto} onOpenChange={abrir}>
+      <Disparador etiqueta={actual ? `${etiqueta} · ${actual.nombre}` : etiqueta}>{textoDia(desde)} – {textoDia(hasta)}</Disparador>
+      <Panel>
+        <div className="flex flex-col sm:flex-row">
+          <Atajos atajos={atajos} elegido={(x) => x.desde === b.desde && x.hasta === b.hasta} onElegir={(x) => setB({ desde: x.desde, hasta: x.hasta })} />
+          <div className="flex flex-col gap-3 p-4 sm:w-60">
+            <p className="text-sm font-semibold text-oscuro">Rango a mano</p>
+            {fecha('desde', 'Desde')}
+            {fecha('hasta', 'Hasta')}
+          </div>
+        </div>
+        <Pie resumen={listo ? `${textoDia(b.desde)} – ${textoDia(b.hasta)}` : 'La fecha final debe ser posterior a la inicial'} nota="Ambos días incluidos"
+          listo={listo} onCancelar={() => setAbierto(false)} onActualizar={() => { onChange(b.desde, b.hasta); setAbierto(false) }} />
       </Panel>
     </Popover.Root>
   )

@@ -37,13 +37,15 @@ export function EvolucionArriendos({ edificio }: { edificio: Edificio }) {
   const datos: PuntoGrafico[] = useMemo(() => {
     if (!evolucion) return []
     const ultimoReal = evolucion.puntos.reduce((i, p, j) => (p.real !== null ? j : i), -1)
-    const pct = (v: number | null) => (v === null ? '' : `${Math.round(v)}%`)
+    // En el teléfono, etiqueta por medio contando desde el último mes (que siempre se ve): de a 12 se pisan.
+    const movil = esMovil(), n = evolucion.puntos.length
+    const pct = (v: number | null, i: number) => (v === null || (movil && (n - 1 - i) % 2) ? '' : `${Math.round(v)}%`)
     return evolucion.puntos.map((p, i) => ({
       ...p,
       pctReal: i <= ultimoReal ? p.pct : null,
       pctProy: i >= ultimoReal ? p.pct : null, // comparte el punto del corte para que la línea no quede cortada
-      lblReal: p.real !== null ? pct(p.pct) : '',
-      lblProy: p.proyectado !== null ? pct(p.pct) : '',
+      lblReal: p.real !== null ? pct(p.pct, i) : '',
+      lblProy: p.proyectado !== null ? pct(p.pct, i) : '',
     }))
   }, [evolucion])
 
