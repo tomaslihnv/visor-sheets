@@ -1,5 +1,5 @@
 // Renovaciones: residentes cuyo contrato vence en un rango de días (hoja Vencimientos), con el estado de su renovación.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
 import { buscarColumna, texto } from '../datos/columnas'
@@ -11,7 +11,7 @@ import { EsqueletoTabla } from '../ui/Esqueleto'
 import { SelectorDias } from '../ui/SelectorMes'
 import { Desplegable } from '../ui/graficos'
 import { tipologiasDe } from '../indicadores/evolucion/datos'
-import { ESTADOS, atajosDias, iso, buscadorContratos, plazo, renovaciones, resumenPorMes, type EstadoRenovacion, type FilaResumen, type Renovacion } from './datos'
+import { ESTADOS, atajosDias, cifras, iso, buscadorContratos, plazo, renovaciones, resumenPorMes, type EstadoRenovacion, type FilaResumen, type Renovacion } from './datos'
 
 export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const venc = useHoja(edificio, 'venc')
@@ -21,6 +21,9 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
   const [tipologia, setTipologia] = useState('')
   const [filtro, setFiltro] = useState<EstadoRenovacion | null>(null)
+  // UF del día para las columnas en UF (mindicador.cl; puede tardar o no responder: queda "—").
+  const [uf, setUF] = useState<number | null>(null)
+  useEffect(() => { let vigente = true; valorUF(fechaAPI(new Date())).then((v) => vigente && setUF(v)); return () => { vigente = false } }, [])
 
   const filasVenc = 'datos' in venc ? venc.datos : []
   const buscar = useMemo(() => buscadorContratos('datos' in con ? con.datos : []), [con])
@@ -41,8 +44,8 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const bajar = async () => {
     setBajando(true)
     try {
-      const [{ descargarCierre }, uf] = await Promise.all([import('./excel'), valorUF(fechaAPI(new Date()))])
-      await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf },
+      const [{ descargarCierre }, valor] = await Promise.all([import('./excel'), uf ?? valorUF(fechaAPI(new Date()))])
+      await descargarCierre(filas, { proyecto: edificio.corto, superficie: m2, uf: valor },
         `Cierre renovaciones ${edificio.corto} ${rango.desde} a ${rango.hasta}${filtro ? ` (${ESTADOS[filtro].nombre})` : ''}.xlsx`)
     } finally { setBajando(false) }
   }
@@ -98,12 +101,12 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                       <span className="text-base font-bold capitalize text-oscuro">{m.etiqueta}</span>
                       <span className="text-xs text-gris">{total} {total === 1 ? 'vence' : 'vencen'}{filtro ? ` · ${delMes.length} ${ESTADOS[filtro].nombre.toLowerCase()}` : ''}</span>
                     </h3>
-                    <div className="grid items-start gap-4 xl:grid-cols-[17rem_1fr] xl:gap-6">
+                    <div className="space-y-4">
                       <Cuadro tipos={resumen.tipos} filas={m.filas} />
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
                           <ul className="divide-y divide-slate-100 sm:hidden">{delMes.map((r, i) => <Tarjetita key={`${r.depto}-${i}`} r={r} m2={m2.get(r.depto)} />)}</ul>
-                          <Tabla filas={delMes} m2={m2} />
+                          <Tabla filas={delMes} m2={m2} uf={uf} proyecto={edificio.corto} />
                         </>
                       )}
                     </div>
@@ -138,12 +141,13 @@ const COLOR_MES = [
 const pesos = (v: number | null) => (v === null ? '—' : `$ ${v.toLocaleString('es-CL')}`)
 const dia = (d: Date) => d.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }).replace('.', '')
 const aumento = (r: Renovacion) => (r.renta && r.rentaNueva ? r.rentaNueva / r.renta - 1 : null)
+const ddmmaa = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getFullYear()).slice(2)}`
 const pct = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toFixed(1).replace('.', ',')}%`
 
 // Cuadro del mes: estado × tipología, con totales.
 function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl ring-1 ring-slate-200 xl:sticky xl:top-28">
+    <div className="max-w-md overflow-x-auto rounded-xl ring-1 ring-slate-200">
       <table className="w-full text-xs tabular-nums">
         <thead className="bg-slate-50 text-gris">
           <tr>
@@ -169,33 +173,53 @@ function Cuadro({ tipos, filas }: { tipos: string[]; filas: FilaResumen[] }) {
   )
 }
 
-// Computador: tabla compacta. Montos a la derecha; canon nuevo y aumento solo si ya renovó.
-function Tabla({ filas, m2 }: { filas: Renovacion[]; m2: Map<string, number> }) {
-  const th = 'px-2 py-2 font-semibold whitespace-nowrap'
+// Computador: las columnas de la planilla de cierre. Vence y Unidad quedan fijas al deslizar de lado; lo "nuevo"
+// solo aparece si PopEstate ya tiene el contrato renovado.
+function Tabla({ filas, m2, uf, proyecto }: { filas: Renovacion[]; m2: Map<string, number>; uf: number | null; proyecto: string }) {
+  const base = 'px-1.5 py-1.5 font-semibold whitespace-nowrap', th = `${base} text-right`, thIzq = `${base} text-left`
+  const ancho1 = 'w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]' // ancho exacto: la columna Unidad queda fija justo después
+  const grupo = 'border-x border-slate-200 bg-slate-100 px-2 py-1 text-center font-bold text-oscuro'
+  const n = (v: number | null, d = 2) => (v === null ? '—' : v.toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d }))
+  const celda = (v: string, extra = '') => <td className={`px-1.5 py-1.5 text-right whitespace-nowrap ${v === '—' ? 'text-slate-300' : ''} ${extra}`}>{v}</td>
+  const porc = (v: number | null, negrita = false) => (
+    <td className={`px-1.5 py-1.5 text-right whitespace-nowrap ${negrita ? 'font-bold' : 'font-semibold'} ${v === null ? 'text-slate-300' : v > 0 ? 'text-emerald-700' : v < 0 ? 'text-red-700' : 'text-gris'}`}>{v === null ? '—' : pct(v)}</td>
+  )
+  const fija = 'sticky z-10 bg-white group-hover:bg-slate-50'
   return (
-    <div className="overflow-x-auto max-sm:hidden">
+    <div className="-mx-5 overflow-x-auto px-5 max-sm:hidden sm:-mx-6 sm:px-6">
       <table className="w-full text-[13px] tabular-nums">
-        <thead className="border-b border-slate-200 text-[11px] text-gris uppercase">
+        <thead className="text-[11px] text-gris">
           <tr>
-            <th className={`${th} pl-0 text-left`}>Depto.</th><th className={`${th} text-left`}>Titular</th><th className={`${th} text-left`}>Vence</th>
-            <th className={`${th} text-right`}>m²</th><th className={`${th} text-right`}>Canon</th><th className={`${th} text-right`}>GGCC</th>
-            <th className={`${th} text-right`}>Canon nuevo</th><th className={`${th} text-right`}>Aumento</th><th className={`${th} text-left`}>Estado</th>
+            <th colSpan={5} className={`${fija} left-0`} />
+            <th colSpan={5} className={grupo}>Canon</th>
+            <th />
+            <th colSpan={6} className={grupo}>GGCC</th>
+            <th />
+          </tr>
+          <tr className="border-b border-slate-200 uppercase">
+            <th className={`${thIzq} ${fija} ${ancho1} left-0 pl-0`}>Vence</th>
+            <th className={`${thIzq} ${fija} left-[9.5rem]`}>Unidad</th>
+            <th className={thIzq}>Proyecto</th><th className={thIzq}>Tipología</th><th className={thIzq}>Renueva</th>
+            <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
+            <th className={th}>Superficie m²</th>
+            <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>Nuevo UF</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
+            <th className={`${th} pr-0`}>Aumento total</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {filas.map((r, i) => {
-            const a = aumento(r)
+            const sup = m2.get(r.depto) ?? null, c = cifras(r, sup, uf)
             return (
-              <tr key={`${r.depto}-${i}`} className="hover:bg-slate-50">
-                <td className="py-1.5 pr-2 whitespace-nowrap"><span className="font-semibold">{r.depto}</span> <span className="text-xs text-gris">{r.tipologia}</span></td>
-                <td className="max-w-56 truncate px-2 py-1.5" title={r.titular}>{r.titular || '—'}</td>
-                <td className="px-2 py-1.5 whitespace-nowrap">{dia(r.fecha)} <span className="text-xs"><Plazo dias={r.dias} /></span></td>
-                <td className="px-2 py-1.5 text-right text-gris">{m2.get(r.depto)?.toLocaleString('es-CL') ?? '—'}</td>
-                <td className="px-2 py-1.5 text-right">{pesos(r.renta)}</td>
-                <td className="px-2 py-1.5 text-right text-gris">{pesos(r.ggcc)}</td>
-                <td className={`px-2 py-1.5 text-right ${r.rentaNueva === null ? 'text-slate-300' : ''}`}>{pesos(r.rentaNueva)}</td>
-                <td className={`px-2 py-1.5 text-right font-semibold ${a === null ? 'text-slate-300' : a > 0 ? 'text-emerald-700' : a < 0 ? 'text-red-700' : 'text-gris'}`}>{a === null ? '—' : pct(a)}</td>
-                <td className="py-1.5 pl-2"><Estado r={r} /></td>
+              <tr key={`${r.depto}-${i}`} className="group hover:bg-slate-50">
+                <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
+                <td className={`${fija} left-[9.5rem] px-2 py-1.5 font-semibold`}>{r.depto}</td>
+                <td className="px-2 py-1.5 whitespace-nowrap text-gris">{proyecto}</td>
+                <td className="px-2 py-1.5">{r.tipologia}</td>
+                <td className="px-2 py-1.5"><Estado r={r} /></td>
+                {celda(pesos(r.renta))}{celda(n(c.canonUF))}{celda(pesos(r.rentaNueva), 'font-semibold')}{celda(n(c.canonNuevoUFm2, 3))}{porc(c.aumentoCanon)}
+                {celda(n(sup, 1), 'text-gris')}
+                {celda(pesos(r.ggcc))}{celda(n(c.ggccUF))}{celda(pesos(r.ggccNueva), 'font-semibold')}{celda(n(c.ggccNuevoUF))}{celda(n(c.ggccUFm2, 3))}{porc(c.aumentoGGCC)}
+                {porc(c.aumentoTotal, true)}
               </tr>
             )
           })}
@@ -233,7 +257,10 @@ function Estado({ r }: { r: Renovacion }) {
 }
 
 // Rojo si vence en 7 días o menos (y aún no vence).
-const Plazo = ({ dias }: { dias: number }) => <span className={dias >= 0 && dias <= 7 ? 'font-semibold text-red-700' : 'text-gris'}>{plazo(dias)}</span>
+const Plazo = ({ dias, mayuscula }: { dias: number; mayuscula?: boolean }) => {
+  const t = plazo(dias)
+  return <span className={dias >= 0 && dias <= 7 ? 'font-semibold text-red-700' : 'text-gris'}>{mayuscula ? t[0].toUpperCase() + t.slice(1) : t}</span>
+}
 
 function Pastilla({ nombre, n, color, activo, onClick }: { nombre: string; n: number; color?: string; activo: boolean; onClick: () => void }) {
   return (

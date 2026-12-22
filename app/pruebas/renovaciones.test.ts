@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { atajosDias, buscadorContratos, estadoDe, plazo, renovaciones, resumenPorMes } from '../src/renovaciones/datos'
+import { atajosDias, buscadorContratos, cifras, estadoDe, plazo, renovaciones, resumenPorMes } from '../src/renovaciones/datos'
 
 const hoy = new Date(2026, 11, 22) // 22-dic-2026
 const venc = [
@@ -57,8 +57,23 @@ describe('renovaciones', () => {
     expect(tipos).toEqual(['S', '1D-1B'])
     expect(meses.map((m) => m.etiqueta)).toEqual(['noviembre 2026', 'diciembre 2026', 'enero 2027', 'febrero 2027'])
     const nov = Object.fromEntries(meses[0].filas.map((f) => [f.nombre, [...f.n, f.total]]))
-    expect(nov).toEqual({ 'No contesta': [0, 0, 0], 'No renueva': [1, 0, 1], Renueva: [0, 0, 0], 'Sin gestión': [0, 0, 0], Total: [1, 0, 1] })
+    expect(nov).toEqual({ 'No contesta': [0, 0, 0], 'No renueva': [1, 0, 1], Renueva: [0, 0, 0], 'No se le ha preguntado': [0, 0, 0], Total: [1, 0, 1] })
     expect(meses[2].filas.find((f) => f.nombre === 'Renueva')).toEqual({ nombre: 'Renueva', n: [0, 1], total: 1 })
+  })
+  it('cifras de cierre como en la planilla', () => {
+    const base = { fecha: hoy, dias: 0, depto: '1', tipologia: 'S', titular: '', evento: 'R', manual: '', estado: 'renueva' as const }
+    const c = cifras({ ...base, renta: 500000, rentaNueva: 515000, ggcc: 100000, ggccNueva: 105000 }, 25, 40000)
+    expect(c.canonUF).toBe(12.5)
+    expect(c.canonNuevoUFm2).toBeCloseTo(0.515)
+    expect(c.aumentoCanon).toBeCloseTo(0.03)
+    expect([c.ggccUF, c.ggccNuevoUF]).toEqual([2.5, 2.625])
+    expect(c.ggccUFm2).toBeCloseTo(0.105)
+    expect(c.aumentoGGCC).toBeCloseTo(0.05)
+    expect(c.aumentoTotal).toBeCloseTo(620000 / 600000 - 1)
+    // Sin GGCC nuevo, el aumento total es solo el del canon; sin UF ni renovación, no se calcula.
+    expect(cifras({ ...base, renta: 500000, rentaNueva: 515000, ggcc: 100000, ggccNueva: null }, 25, 40000).aumentoTotal).toBeCloseTo(0.03)
+    const vacio = cifras({ ...base, renta: 500000, rentaNueva: null, ggcc: null, ggccNueva: null }, null, null)
+    expect(Object.values(vacio).every((v) => v === null)).toBe(true)
   })
   it('plazo en palabras', () => {
     expect([0, 1, -1, 5, -3].map(plazo)).toEqual(['hoy', 'mañana', 'ayer', 'en 5 días', 'hace 3 días'])
