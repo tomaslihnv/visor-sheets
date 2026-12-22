@@ -29,6 +29,15 @@ export function leerContratos(csv: string): Fila[] {
 // código nuevo, clasp update-deployment con este id (mantiene la URL).
 export const URL_HOJAS = 'https://script.google.com/macros/s/AKfycbzyWaXeoSrPFvf8tBN_3AI4a3l9e-Q2NeTr-kPhDMpP2FWtNPFzzMrxXMyMPBNuxog/exec'
 
+// Pestaña "UF" (la llena la sincronización desde el SII): sin encabezado, A = fecha d/m/aaaa, B = valor.
+// Queda como filas { fecha: 'dd-mm-aaaa' (formato de mindicador), valor }.
+export function leerUF(csv: string): Fila[] {
+  return Papa.parse<string[]>(csv.trim(), { header: false, skipEmptyLines: true }).data.flatMap(([f, valor]) => {
+    const [d, m, a] = (f ?? '').trim().split('/')
+    return a && valor ? [{ fecha: `${d.padStart(2, '0')}-${m.padStart(2, '0')}-${a}`, valor }] : []
+  })
+}
+
 const leerCsv = (csv: string) => Papa.parse<Fila>(csv.trim(), { header: true, skipEmptyLines: true }).data
 
 export function cargarHoja(edificio: string, hoja: Hoja, leer: (csv: string) => Fila[] = leerCsv): Promise<Fila[]> {
@@ -62,7 +71,7 @@ export function useHoja(edificio: Edificio, hoja: Hoja): Estado<Fila[]> {
     if (!tiene) return setEstado({ cargando: false, error: `${edificio.nombre} no tiene la hoja "${hoja}" configurada` })
     let vigente = true
     setEstado({ cargando: true })
-    cargarHoja(edificio.id, hoja, hoja === 'contratos' ? leerContratos : undefined).then(
+    cargarHoja(edificio.id, hoja, hoja === 'contratos' ? leerContratos : hoja === 'uf' ? leerUF : undefined).then(
       (datos) => vigente && setEstado({ cargando: false, datos }),
       (e: Error) => vigente && setEstado({ cargando: false, error: e.message }),
     )
