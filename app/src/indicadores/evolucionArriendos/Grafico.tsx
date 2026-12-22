@@ -37,9 +37,10 @@ export function EvolucionArriendos({ edificio }: { edificio: Edificio }) {
   const datos: PuntoGrafico[] = useMemo(() => {
     if (!evolucion) return []
     const ultimoReal = evolucion.puntos.reduce((i, p, j) => (p.real !== null ? j : i), -1)
-    // En el teléfono, etiqueta por medio contando desde el último mes (que siempre se ve): de a 12 se pisan.
-    const movil = esMovil(), n = evolucion.puntos.length
-    const pct = (v: number | null, i: number) => (v === null || (movil && (n - 1 - i) % 2) ? '' : `${Math.round(v)}%`)
+    // Con muchos meses las etiquetas se pisan: se muestra una cada "paso" (una por medio, una de cada tres…),
+    // contando desde el último mes, que siempre se ve. Caben ~13 en el computador y ~6 en el teléfono.
+    const n = evolucion.puntos.length, paso = Math.ceil(n / (esMovil() ? 6 : 13))
+    const pct = (v: number | null, i: number) => (v === null || (n - 1 - i) % paso ? '' : `${Math.round(v)}%`)
     return evolucion.puntos.map((p, i) => ({
       ...p,
       pctReal: i <= ultimoReal ? p.pct : null,
