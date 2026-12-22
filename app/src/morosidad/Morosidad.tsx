@@ -32,15 +32,16 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
   const fin = useMemo(() => terminos('datos' in con ? con.datos : []), [con])
   // Vigentes: lo que se sigue cobrando. Incobrables: lo que PopEstate ya dio por perdido.
   const [mostrar, setMostrar] = useState('')
+  const [pagados, setPagados] = useState('') // 'Sí': suma también lo ya pagado (cobrado), no solo lo que se debe hoy
   const liq = useMemo(() => liquidaciones('datos' in hoja ? hoja.datos : [])
     .filter((l) => !mostrar || (mostrar === 'Incobrables') === /incobrable/i.test(l.estado)), [hoja, mostrar])
   // Período: por defecto lo vencido hasta hoy; hacia adelante, los cobros ya generados que aún no vencen.
   const hoy = new Date(), actual = clave(hoy.getFullYear(), hoy.getMonth())
-  const disp = useMemo(() => rangoDisponible(liq, hoy), [liq])
+  const disp = useMemo(() => rangoDisponible(liq, hoy, !!pagados), [liq, pagados])
   const min = disp.min, max = [disp.max, sumarMeses(actual, 3)].sort()[1] // al menos 3 meses hacia adelante
   const [elegido, setElegido] = useState<{ desde: ClaveMes; hasta: ClaveMes } | null>(null)
   const rango = elegido ?? { desde: min, hasta: actual }
-  const m = useMemo(() => morosidad(liq, new Date(), rango), [liq, rango.desde, rango.hasta])
+  const m = useMemo(() => morosidad(liq, new Date(), rango, !!pagados), [liq, rango.desde, rango.hasta, pagados])
   const acotar = (x: ClaveMes) => (x < min ? min : x > max ? max : x)
   const at = (nombre: string, d: ClaveMes, h: ClaveMes, grupo: string): Atajo => ({ nombre, desde: acotar(d), hasta: acotar(h), grupo })
   const atajos = [
@@ -62,10 +63,11 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
       <SelectorRangoMeses etiqueta="Vencimiento" desde={rango.desde} hasta={rango.hasta} min={min} max={max} atajos={atajos}
         onChange={(desde, hasta) => setElegido({ desde, hasta })} />
       <Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />
+      <Desplegable etiqueta="Pagados" todos="No" valor={pagados} opciones={['Sí']} onChange={setPagados} />
       <BotonExcel deshabilitado={!m.clientes.length} bajar={async () => {
         const { descargarMorosidad } = await import('./excel')
         await descargarMorosidad(m, { edificio: edificio.nombre, terminos: fin },
-          `Morosidad ${edificio.corto} ${rango.desde} a ${rango.hasta}${mostrar ? ` (${mostrar})` : ''}.xlsx`)
+          `Morosidad ${edificio.corto} ${rango.desde} a ${rango.hasta}${mostrar ? ` (${mostrar})` : ''}${pagados ? ' (con pagados)' : ''}.xlsx`)
       }} />
     </>}>
       {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>

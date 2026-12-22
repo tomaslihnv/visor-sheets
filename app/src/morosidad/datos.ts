@@ -41,21 +41,22 @@ const mesDe = (d: Date) => clave(d.getFullYear(), d.getMonth())
 
 // Impaga hoy (sin fecha de pago, o pagada después de hoy). Hasta el mes actual cuenta solo lo ya vencido (morosidad);
 // los meses siguientes muestran los cobros ya generados que aún no vencen (por cobrar).
-export function impagas(liq: Liquidacion[], hoy = new Date()): Liquidacion[] {
+// Con pagadas, suma además lo ya pagado (por ejemplo, para ver cuánto interés se ha cobrado).
+export function impagas(liq: Liquidacion[], hoy = new Date(), conPagadas = false): Liquidacion[] {
   const corte = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()), actual = mesDe(hoy)
-  return liq.filter((l) => (!l.pago || l.pago > corte) && (l.vence <= corte || mesDe(l.vence) > actual))
+  return liq.filter((l) => l.pago && l.pago <= corte ? conPagadas : l.vence <= corte || mesDe(l.vence) > actual)
 }
 
 // Meses con algo impago: del primero al último (puede pasar del mes actual).
-export function rangoDisponible(liq: Liquidacion[], hoy = new Date()): { min: ClaveMes; max: ClaveMes } {
-  const meses = impagas(liq, hoy).map((l) => mesDe(l.vence)).concat(mesDe(hoy)).sort()
+export function rangoDisponible(liq: Liquidacion[], hoy = new Date(), conPagadas = false): { min: ClaveMes; max: ClaveMes } {
+  const meses = impagas(liq, hoy, conPagadas).map((l) => mesDe(l.vence)).concat(mesDe(hoy)).sort()
   return { min: meses[0], max: meses[meses.length - 1] }
 }
 
 // Por defecto, de lo más antiguo impago hasta el mes actual.
-export function morosidad(liq: Liquidacion[], hoy = new Date(), rango?: { desde: ClaveMes; hasta: ClaveMes }): Morosidad {
-  const { desde, hasta } = rango ?? { desde: rangoDisponible(liq, hoy).min, hasta: mesDe(hoy) }
-  const enRango = impagas(liq, hoy).filter((l) => mesDe(l.vence) >= desde && mesDe(l.vence) <= hasta)
+export function morosidad(liq: Liquidacion[], hoy = new Date(), rango?: { desde: ClaveMes; hasta: ClaveMes }, conPagadas = false): Morosidad {
+  const { desde, hasta } = rango ?? { desde: rangoDisponible(liq, hoy, conPagadas).min, hasta: mesDe(hoy) }
+  const enRango = impagas(liq, hoy, conPagadas).filter((l) => mesDe(l.vence) >= desde && mesDe(l.vence) <= hasta)
   if (!enRango.length) return { meses: [], clientes: [], totales: [], total: cero() }
   const meses = mesesEntre({ desde, hasta })
   const porContrato = new Map<string, Liquidacion[]>()
