@@ -13,6 +13,7 @@ import { PestanaLaminas } from './laminas/PestanaLaminas'
 import { TablaEstatus, TablaHoja } from './tablas/Tablas'
 import { Reparaciones } from './reparaciones/Reparaciones'
 import { Morosidad } from './morosidad/Morosidad'
+import { Tarifas } from './tarifas/Tarifas'
 import { Caracterizacion } from './caracterizacion/Caracterizacion'
 
 
@@ -29,6 +30,7 @@ const PESTANAS = [
   { id: 'sal', nombre: 'Salidas' },
   { id: 'reparaciones', nombre: 'Reparaciones' },
   { id: 'morosidad', nombre: 'Morosidad' },
+  { id: 'tarifas', nombre: 'Tarifas' },
   { id: 'caracterizacion', nombre: 'Caracterización' },
   { id: 'laminas', nombre: 'Láminas' },
 ] as const
@@ -39,7 +41,7 @@ const nombreDe_ = (id: IdPestana) => PESTANAS.find((p) => p.id === id)!.nombre
 const MENU: (IdPestana | { nombre: string; paginas: IdPestana[] })[] = [
   'stacking',
   'evolucion',
-  { nombre: 'Gestión', paginas: ['renovaciones', 'morosidad', 'reparaciones'] },
+  { nombre: 'Gestión', paginas: ['renovaciones', 'tarifas', 'morosidad', 'reparaciones'] },
   'caracterizacion',
   { nombre: 'Planillas', paginas: ['estatus', 'arriendos', 'estac', 'bodegas', 'venc', 'sal'] },
   'laminas',
@@ -132,6 +134,7 @@ export function App({ usuario }: { usuario: User }) {
         {pestana === 'renovaciones' && <Renovaciones key={edificio.id} edificio={edificio} />}
         {pestana === 'sal' && <TablaHoja key={edificio.id} edificio={edificio} hoja="sal" />}
         {pestana === 'morosidad' && <Morosidad key={edificio.id} edificio={edificio} />}
+        {pestana === 'tarifas' && <Tarifas key={edificio.id} edificio={edificio} />}
         {pestana === 'reparaciones' && <Reparaciones key={edificio.id} edificio={edificio} />}
         {pestana === 'caracterizacion' && <Caracterizacion key={edificio.id} edificio={edificio} />}
         {pestana === 'laminas' && <PestanaLaminas key={edificio.id} edificio={edificio} />}

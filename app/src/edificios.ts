@@ -6,7 +6,7 @@ import logoTM from './assets/logos/tm.svg'
 import logoIRR from './assets/logos/irr.svg'
 import logoECH from './assets/logos/ech.svg'
 
-export type Hoja = 'estatus' | 'evolucion' | 'est' | 'bod' | 'venc' | 'sal' | 'contratos' | 'reparacion' | 'uf' | 'morosidad'
+export type Hoja = 'estatus' | 'evolucion' | 'est' | 'bod' | 'venc' | 'sal' | 'contratos' | 'reparacion' | 'uf' | 'morosidad' | 'serie'
 
 export interface Edificio {
   id: string
@@ -18,7 +18,7 @@ export interface Edificio {
   color: { linea: string; base: string; suave: string; fuerte: string }
   // Colores del logo: "IN" a la izquierda y el nombre a la derecha, como la píldora INSITU.
   pildora: { izq: string; textoIzq: string; der: string; textoDer: string }
-  hojas: Hoja[] // pestañas que tiene su Rent Roll automático (las entrega apps-script/Codigo.gs)
+  hojas: Hoja[] // pestañas de su Rent Roll automático y de su base histórica ('serie'), que entrega apps-script/Codigo.gs
   layout: Layout
 }
 
@@ -32,7 +32,7 @@ export const EDIFICIOS: Edificio[] = [
     logo: logoIRR,
     color: { linea: '#27cd7a', base: '#1a8f55', suave: '#e2f6ea', fuerte: '#147346' },
     pildora: { izq: OSCURO, textoIzq: '#27cd7a', der: '#27cd7a', textoDer: OSCURO },
-    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'reparacion', 'uf', 'morosidad'],
+    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'reparacion', 'uf', 'morosidad', 'serie'],
     layout: LAYOUT_IRR,
   },
   {
@@ -42,7 +42,7 @@ export const EDIFICIOS: Edificio[] = [
     logo: logoECH,
     color: { linea: '#34c1d6', base: '#1d8798', suave: '#dff3f7', fuerte: '#176d7b' },
     pildora: { izq: '#34c1d6', textoIzq: OSCURO, der: OSCURO, textoDer: '#34c1d6' },
-    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'uf', 'morosidad'],
+    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'uf', 'morosidad', 'serie'],
     layout: LAYOUT_ECH,
   },
   {
@@ -53,7 +53,7 @@ export const EDIFICIOS: Edificio[] = [
     // El crema del logo (#ede0ce) casi no se ve sobre blanco: la línea usa un beige más profundo.
     color: { linea: '#c9ac80', base: '#956e37', suave: '#f3ebde', fuerte: '#7a5a2d' },
     pildora: { izq: '#ede0ce', textoIzq: OSCURO, der: OSCURO, textoDer: '#ede0ce' },
-    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'uf', 'morosidad'],
+    hojas: ['estatus', 'evolucion', 'est', 'bod', 'venc', 'sal', 'contratos', 'uf', 'morosidad', 'serie'],
     layout: LAYOUT_TM,
   },
 ]
