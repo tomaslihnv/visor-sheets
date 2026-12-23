@@ -43,10 +43,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [desdeElegido, setDesde] = useState<ClaveMes | null>(null)
   const desde = [desdeElegido ?? sumarMeses(ultimo, -12), primero].sort()[1]
 
-  const serie = useMemo(() => serieMensual(grupo), [grupo])
+  const serie = useMemo(() => serieMensual(grupo, filtro ? 'tipologia' : 'total'), [grupo, filtro])
   const visible = serie.filter((p) => p.mes >= desde && p.mes <= ultimo)
   const kpis = useMemo(() => [['', delTipo] as const, ...tipologias.map((t) => [t, delTipo.filter((r) => r.tipologia === t)] as const)]
-    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[]), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
+    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
   const filas = useMemo(() => porUnidad(grupo, ultimo), [grupo, ultimo])
 
   const controles = (

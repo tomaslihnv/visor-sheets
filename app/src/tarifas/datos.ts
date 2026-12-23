@@ -12,6 +12,10 @@ export interface Registro {
   renta: number | null // null = vacante ese mes
   efectiva: number | null
   inferido: boolean
+  // Vacancia (0..1) que calcula la base, repetida en cada fila del mes: en su tipología y en todo su tipo.
+  // null si la base aún no trae esas columnas (el visor la calcula como respaldo).
+  vacTipologia: number | null
+  vacTotal: number | null
 }
 
 // La base se lee con getValues(): los números llegan con punto decimal ("0.4321"). numero() espera formato chileno
@@ -27,11 +31,12 @@ export function registros(filas: Fila[]): Registro[] {
     const tipo = (f.tipo ?? '').trim().toLowerCase() as Tipo
     const mes = (f.mes ?? '').trim().slice(0, 7)
     if (!['dep', 'est', 'bod'].includes(tipo) || !/^\d{4}-\d{2}$/.test(mes) || !(f.unidad ?? '').trim()) return []
-    const renta = cifra(f.renta)
+    const r = cifra(f.renta), renta = r === 0 ? null : r // renta 0 = vacante
     return [{
       tipo, unidad: f.unidad.trim(), tipologia: (f.tipologia ?? '').trim(), m2: cifra(f.m2_util), mes,
       renta, efectiva: renta === null ? null : cifra(f.renta_efectiva) ?? renta,
       inferido: cifra(f.inferido) === 1,
+      vacTipologia: cifra(f.vacancia_tipologia), vacTotal: cifra(f.vacancia_total),
     }]
   })
 }
@@ -71,8 +76,10 @@ export interface PuntoMes {
   variacion: number | null // variación mensual ponderada de las unidades que tienen variación ese mes
 }
 
-// Serie mensual de un grupo de unidades (ya filtrado por tipo y tipología).
-export function serieMensual(regs: Registro[]): PuntoMes[] {
+// Serie mensual de un grupo de unidades (ya filtrado por tipo y tipología). La vacancia viene de la base:
+// vacancia_total si el grupo es todo el tipo ("Todas"), vacancia_tipologia si es una tipología. Si la base no la trae,
+// se calcula: unidades sin renta ÷ unidades.
+export function serieMensual(regs: Registro[], vacancia: 'tipologia' | 'total' = 'total'): PuntoMes[] {
   const vars = variaciones(regs)
   const porMes = new Map<ClaveMes, Registro[]>()
   for (const r of regs) porMes.set(r.mes, [...(porMes.get(r.mes) ?? []), r])
@@ -83,7 +90,8 @@ export function serieMensual(regs: Registro[]): PuntoMes[] {
       mes,
       nominal: ponderado(arrendadas.map((r) => [r.renta!, peso(r)])),
       efectiva: ponderado(arrendadas.map((r) => [r.efectiva!, peso(r)])),
-      vacancia: rs.length ? (rs.length - arrendadas.length) / rs.length : null,
+      vacancia: rs.map((r) => (vacancia === 'total' ? r.vacTotal : r.vacTipologia)).find((v) => v !== null)
+        ?? (rs.length ? (rs.length - arrendadas.length) / rs.length : null),
       variacion: ponderado(conVar.map((r) => [vars.get(`${r.unidad}|${mes}`)!, peso(r)])),
     }
   })

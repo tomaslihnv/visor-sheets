@@ -63,3 +63,29 @@ describe('tarifas', () => {
     expect(u).toEqual([{ unidad: '101', tipologia: '1D+1B', m2: 40, actual: 0.42, actualInferido: false, anterior: 0.4, anteriorInferido: true, variacion: expect.closeTo(0.05), efectiva: 0.4 }])
   })
 })
+
+describe('tarifas: vacancia desde la serie', () => {
+  const conVac = (unidad: string, tipologia: string, renta: string, vt: string, vtot: string) =>
+    ({ ...fila('dep', unidad, '40', '2026-01', renta, renta, '0', tipologia), vacancia_tipologia: vt, vacancia_total: vtot })
+  const regs = registros([
+    conVac('101', '1D+1B', '0.40', '0.25', '0.1'),
+    conVac('102', '1D+1B', '0', '0.25', '0.1'), // renta 0 = vacante
+  ])
+
+  it('renta 0 cuenta como vacante', () => {
+    expect(regs[1].renta).toBeNull()
+    expect(regs[1].efectiva).toBeNull()
+  })
+
+  it('usa vacancia_tipologia para una tipología y vacancia_total para Todas (punto decimal)', () => {
+    expect(serieMensual(regs, 'tipologia')[0].vacancia).toBe(0.25)
+    expect(serieMensual(regs, 'total')[0].vacancia).toBe(0.1)
+  })
+
+  it('sin esas columnas, la calcula: unidades sin renta ÷ unidades', () => {
+    const sin = registros([fila('dep', '101', '40', '2026-01', '0.40'), fila('dep', '102', '40', '2026-01', '')])
+    expect(sin[0].vacTotal).toBeNull()
+    expect(serieMensual(sin, 'tipologia')[0].vacancia).toBe(0.5)
+    expect(serieMensual(sin, 'total')[0].vacancia).toBe(0.5)
+  })
+})
