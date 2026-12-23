@@ -11,6 +11,15 @@ const PLANILLAS = {
   tm: '1Vjqzxz5K74Btim7oPDhdVXnNAkZdbxYq3XkXJBOu2Vc', // 2. Rent Roll Tomás Moro (automático)
 }
 
+// Base histórica de arriendo de cada edificio (aparte del Rent Roll; se actualiza sola a diario).
+const BASES = {
+  irr: '19Z_8Fyg2k2_Nw3YKTZBCycnkj-6VEJbU2cadpycFJpY', // Base Histórica Irarrázaval
+  ech: '1C2wZzpccWFjjSuZwg5LGWbNSzz4n1VDpU5HATYALTMQ', // Base Histórica Echaurren
+  tm: '1WnkuzyfeH2NFMWk_hITMsBOSO6t2BEM_YRg3JZ1XhAI', // Base Histórica Tomás Moro
+}
+// Hojas que se leen de la base histórica y no del Rent Roll.
+const DE_BASE = { serie: '_serie' } // oculta: una fila por unidad y mes (renta, renta efectiva, inferido)
+
 // Hoja del visor → pestaña. Solo estas se entregan: Pendientes, Datos manuales, etc. no salen.
 const PESTANAS = {
   estatus: 'EA',
@@ -37,12 +46,15 @@ function doPost(e) {
     if (!correo) return responder({ error: 'Tu sesión expiró. Vuelve a entrar al visor.' })
     if (!DOMINIOS.some((d) => correo.endsWith('@' + d))) return responder({ error: 'Sin acceso a los datos.' })
 
-    const id = PLANILLAS[edificio]
-    const pestana = PESTANAS[hoja]
+    const deBase = hoja in DE_BASE
+    const id = (deBase ? BASES : PLANILLAS)[edificio]
+    const pestana = deBase ? DE_BASE[hoja] : PESTANAS[hoja]
     if (!id || !pestana) return responder({ error: 'Hoja desconocida.' })
     const hojaCalc = SpreadsheetApp.openById(id).getSheetByName(pestana)
     if (!hojaCalc) return responder({ error: `La planilla no tiene la pestaña "${pestana}".` })
-    // Valores tal como se ven (formato chileno), igual que el CSV de "Publicar en la web" que leía el visor.
+    // Rent Roll: valores tal como se ven (formato chileno), igual que el CSV de "Publicar en la web" que leía el visor.
+    // Base histórica: valores crudos, para no perder decimales de UF/m² (los números viajan con punto decimal).
+    if (deBase) return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getValues()).map((f) => f.map(crudo)) })
     return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getDisplayValues()) })
   } catch (err) {
     return responder({ error: 'Error al leer la planilla: ' + (err && err.message ? err.message : err) })
@@ -78,6 +90,11 @@ function sinFilasVaciasAlFinal(filas) {
   return filas.slice(0, n)
 }
 
+// Celda de getValues() para JSON: una fecha (p. ej. si "mes" quedó como fecha) pasa a 'aaaa-mm'.
+function crudo(v) {
+  return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM') : v
+}
+
 function responder(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON)
 }
@@ -91,6 +108,14 @@ function probarLectura() {
       const t = Date.now()
       const n = h ? sinFilasVaciasAlFinal(h.getDataRange().getDisplayValues()).length : 0 // lo mismo que doPost
       console.log(`${ed} · ${hoja} (${pestana}): ${h ? n + ' filas en ' + (Date.now() - t) + ' ms' : 'NO EXISTE'}`)
+    }
+  }
+  for (const [ed, id] of Object.entries(BASES)) {
+    for (const [hoja, pestana] of Object.entries(DE_BASE)) {
+      const h = SpreadsheetApp.openById(id).getSheetByName(pestana)
+      const t = Date.now()
+      const n = h ? sinFilasVaciasAlFinal(h.getDataRange().getValues()).length : 0
+      console.log(`${ed} · ${hoja} (base, ${pestana}): ${h ? n + ' filas en ' + (Date.now() - t) + ' ms' : 'NO EXISTE'}`)
     }
   }
 }
