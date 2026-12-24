@@ -6,7 +6,7 @@ import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, R
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
-import { Casilla, Mensaje, Tarjeta } from '../ui/Tarjeta'
+import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
@@ -60,7 +60,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
   const controles = (
     <>
-      {hayGGCC && <Casilla etiqueta="Sumar GGCC" valor={sumarGGCC} onChange={setSumarGGCC} />}
+      {hayGGCC && <Segmentado etiqueta="Tarifa" valor={sumarGGCC ? 'Renta + GGCC' : 'Solo renta'} opciones={['Solo renta', 'Renta + GGCC']}
+        onChange={(v) => setSumarGGCC(v === 'Renta + GGCC')} />}
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
