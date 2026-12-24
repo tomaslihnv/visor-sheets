@@ -7,7 +7,6 @@ import { useHoja } from '../datos/hojas'
 import { etiquetaMes, type ClaveMes } from '../datos/fechas'
 import { construirBodegas, construirEstacionamientos } from '../dominio/subterraneo'
 import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { Info } from '../ui/Info'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { fechaAPI, valorUF } from '../datos/uf'
 import { canonActual, estatusActual, mesesDesde, ufDelDia, unidadesFoto, velocidadOcupacion, type Tripleta } from './foto'
@@ -154,11 +153,6 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
   )
 
   // Lo que en la planilla es el bloque "Inputs" queda como subtítulo.
-  const subtitulo = (
-    <div className="flex items-end justify-between gap-2 sm:justify-start sm:gap-3">
-      <Datos pares={[['UF del día', uf ? n(uf, 2) : '–'], ['Inicio de renta', inicio ? etiquetaMes(inicio) : '–'], ['Meses en renta', inicio ? meses : '–']]} />
-      <Info>Vel. renta: unidades con contrato por mes desde el inicio de renta. Disp. incluye pilotos y renta corta. Ocup. x ing.: canon de las arrendadas ÷ canon de todas (con el canon de lista de las disponibles). UF del día desde la pestaña UF; pilotos desde EA.</Info>
-    </div>
-  )
+  const subtitulo = <Datos pares={[['UF del día', uf ? n(uf, 2) : '–'], ['Inicio de renta', inicio ? etiquetaMes(inicio) : '–'], ['Meses en renta', inicio ? meses : '–']]} />
   return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado} subtitulo={subtitulo}>{cuerpo}</Tarjeta>
 }
