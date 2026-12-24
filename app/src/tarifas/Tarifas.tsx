@@ -59,10 +59,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
   const controles = (
     <>
+      {hayGGCC && <Casilla etiqueta="Sumar GGCC" valor={sumarGGCC} onChange={setSumarGGCC} />}
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
-      {hayGGCC && <Casilla etiqueta="Sumar GGCC" valor={sumarGGCC} onChange={setSumarGGCC} />}
       <SelectorMes etiqueta="Desde" valor={desde} min={primero} max={ultimo}
         atajos={[12, 24, 36].map((n) => ({ nombre: `Hace ${n} meses`, mes: [sumarMeses(ultimo, -n), primero].sort()[1] })).concat({ nombre: 'Desde el inicio', mes: primero })}
         onChange={setDesde} />
