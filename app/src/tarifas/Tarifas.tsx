@@ -38,6 +38,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [tipoElegido, setTipo] = useState<Tipo>('dep')
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
   const [tipologia, setTipologia] = useState('')
+  const [vista, setVista] = useState<Vista>('historicas')
 
   const delTipo = useMemo(() => regs.filter((r) => r.tipo === tipo), [regs, tipo])
   const tipologias = useMemo(() => (tipo === 'dep' ? [...new Set(delTipo.map((r) => r.tipologia).filter(Boolean))].sort(ordenTipologia) : []), [delTipo, tipo])
@@ -69,14 +70,17 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
     </>
   )
 
-  if (hoja.cargando) return <Tarjeta titulo="Tarifas"><EsqueletoGrafico tipo="lineas" /></Tarjeta>
-  if ('error' in hoja) return <Tarjeta titulo="Tarifas"><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
-  if (!regs.length) return <Tarjeta titulo="Tarifas"><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
+  // Pastilla arriba: tarifas históricas (base histórica) o el detalle actual (cuadros de Evolución de Arriendos).
+  const pastilla = <Pastilla valor={vista} onChange={setVista} />
+  if (vista === 'actuales') return <FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />
+  if (hoja.cargando) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><EsqueletoGrafico tipo="lineas" /></Tarjeta>
+  if ('error' in hoja) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
+  if (!regs.length) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
 
   const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
   return (
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" subtitulo={`${unidadDe(tipo)}${gg ? ' con GGCC' : ''} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
+      <Tarjeta titulo="Tarifas" encabezado={pastilla} subtitulo={`${unidadDe(tipo)}${gg ? ' con GGCC' : ''} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
             <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} elegida={nombre === filtro}
@@ -84,8 +88,6 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
           ))}
         </div>
       </Tarjeta>
-
-      <FotoActual edificio={edificio} inicio={inicioRenta} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
@@ -97,6 +99,22 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       </div>
 
       <TablaUnidades filas={filas} tipo={tipo} mes={ultimo} edificio={edificio} titulo={titulo} />
+    </div>
+  )
+}
+
+type Vista = 'historicas' | 'actuales'
+const VISTAS: [Vista, string][] = [['historicas', 'Tarifas históricas'], ['actuales', 'Detalle de tarifas actuales']]
+
+// Selector de vista tipo interruptor: el fondo blanco se desliza bajo la opción elegida.
+function Pastilla({ valor, onChange }: { valor: Vista; onChange: (v: Vista) => void }) {
+  return (
+    <div className="relative inline-grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:text-xs" role="tablist">
+      <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 transition-transform duration-300 ease-out ${valor === 'actuales' ? 'translate-x-full' : ''}`} />
+      {VISTAS.map(([v, nombre]) => (
+        <button key={v} role="tab" aria-selected={valor === v} onClick={() => onChange(v)}
+          className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2.5 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}>{nombre}</button>
+      ))}
     </div>
   )
 }
