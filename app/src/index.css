@@ -47,6 +47,8 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
 .pastilla-izq { animation: pastilla-izq 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes pastilla-der { from { transform: none; } to { transform: translateX(100%); } }
 @keyframes pastilla-izq { from { transform: translateX(100%); } to { transform: none; } }
+/* En el teléfono, sólo fundido: el desplazamiento lateral ensancha la página mientras dura. */
+@media (max-width: 639px) { .entrar-der, .entrar-izq { animation-name: aparecer; } }
 @media (prefers-reduced-motion: reduce) { .entrar-der, .entrar-izq, .pastilla-der, .pastilla-izq { animation: none; } }
 
 /* ── Pantalla de inicio: intro y rotación de fotos ─────────────────────────────── */

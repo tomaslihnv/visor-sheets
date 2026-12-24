@@ -40,7 +40,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [tipologia, setTipologia] = useState('')
   const [vista, setVista] = useState<Vista>('historicas')
   const [animar, setAnimar] = useState(false) // sólo tras un cambio de vista, no al cargar
-  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v) }
+  // Al cambiar, vuelve arriba para que la pastilla no quede bajo el menú fijo.
+  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v); scrollTo({ top: 0, behavior: 'smooth' }) }
 
   const delTipo = useMemo(() => regs.filter((r) => r.tipo === tipo), [regs, tipo])
   const tipologias = useMemo(() => (tipo === 'dep' ? [...new Set(delTipo.map((r) => r.tipologia).filter(Boolean))].sort(ordenTipologia) : []), [delTipo, tipo])
@@ -123,7 +124,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 }
 
 type Vista = 'historicas' | 'actuales'
-const VISTAS: [Vista, string][] = [['historicas', 'Tarifas históricas'], ['actuales', 'Detalle de tarifas actuales']]
+const VISTAS: [Vista, string, string][] = [['historicas', 'Tarifas históricas', 'Históricas'], ['actuales', 'Detalle de tarifas actuales', 'Detalle actual']]
 
 // Selector de vista tipo interruptor: el fondo blanco se desliza bajo la opción elegida.
 function Pastilla({ valor, onChange, animar }: { valor: Vista; onChange: (v: Vista) => void; animar: boolean }) {
@@ -131,9 +132,9 @@ function Pastilla({ valor, onChange, animar }: { valor: Vista; onChange: (v: Vis
   return (
     <div className="relative grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:w-full max-sm:text-xs sm:inline-grid" role="tablist">
       <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 ${a ? 'translate-x-full' : ''} ${animar ? (a ? 'pastilla-der' : 'pastilla-izq') : ''}`} />
-      {VISTAS.map(([v, nombre]) => (
+      {VISTAS.map(([v, nombre, corto]) => (
         <button key={v} role="tab" aria-selected={valor === v} onClick={() => valor !== v && onChange(v)}
-          className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}>{nombre}</button>
+          className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}><span className="max-sm:hidden">{nombre}</span><span className="sm:hidden">{corto}</span></button>
       ))}
     </div>
   )
