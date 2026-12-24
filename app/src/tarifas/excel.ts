@@ -12,7 +12,7 @@ export async function descargarTarifas(filas: FilaUnidad[], { edificio, tipo, me
   const { default: escribir } = await import('write-excel-file/browser')
   const dep = tipo === 'dep', unidad = dep ? 'UF/m²' : 'UF/mes', formato = dep ? '#,##0.000' : '#,##0.00'
   const encabezados = ['Unidad', ...(dep ? ['Tipología', 'm² útil'] : []),
-    `Renta ${etiquetaMesLarga(mes)} (${unidad})`, `Renta ${etiquetaMesLarga(sumarMeses(mes, -12))} (${unidad})`, 'Variación (%)', ...(dep ? [`Efectiva ${etiquetaMesLarga(mes)} (${unidad})`] : [])]
+    `${dep ? 'Sin descuento' : 'Renta'} ${etiquetaMesLarga(mes)} (${unidad})`, `${dep ? 'Sin descuento' : 'Renta'} ${etiquetaMesLarga(sumarMeses(mes, -12))} (${unidad})`, 'Variación (%)', ...(dep ? [`Efectiva ${etiquetaMesLarga(mes)} (${unidad})`] : [])]
   const ancho = encabezados.length + 1 // con la columna A de margen
   const banda = (value?: string): CellObject => ({ value, backgroundColor: BANDA, height: ALTO })
   const enc = (value: string, i: number): CellObject =>

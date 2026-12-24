@@ -1,5 +1,5 @@
 // Tarifas: seguimiento de precios desde la Base histórica de arriendo (pestaña _serie). Deptos en UF/m² útil,
-// estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² nominal vs efectivo, vacancia y variación mensual,
+// estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
 import { useMemo, useState } from 'react'
 import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -77,7 +77,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'nominal vs efectivo' : 'promedio'} · ${titulo}`}>
+        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
           {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
         <Tarjeta exportable titulo={`Vacancia y variación · ${titulo}`}>
@@ -104,9 +104,9 @@ function TarjetaKpi({ nombre, k, tipo, elegida, onClick }: { nombre: string; k: 
     <button onClick={onClick} disabled={!onClick}
       className={`rounded-xl bg-white px-3 py-2.5 sm:px-3.5 text-left ring-1 transition-colors ${elegida ? 'ring-2 ring-acento' : 'ring-slate-200'} ${onClick ? 'hover:bg-slate-50' : 'cursor-default'}`}>
       <p className="text-xs font-semibold text-oscuro">{nombre}</p>
-      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.nominal, tipo)} <span className="text-xs font-medium text-gris">{unidadDe(tipo)}</span></p>
+      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.nominal, tipo)} <span className="text-xs font-medium text-gris max-sm:block">{unidadDe(tipo)}{tipo === 'dep' && ' sin descuento'}</span></p>
       <div className="mt-2 space-y-0.5 text-[11px]">
-        {tipo === 'dep' && fila('Efectivo', uf(k.efectiva, tipo))}
+        {tipo === 'dep' && fila('Efectiva', uf(k.efectiva, tipo))}
         {tipo === 'dep' && fila('Descuento implícito', pct(k.descuento))}
         {fila('Var. acumulada', pct(k.acumulada, true), colorVar(k.acumulada))}
         {fila('Vacancia', pct(k.vacancia))}
@@ -129,8 +129,8 @@ function GraficoPrecio({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; col
           <YAxis {...ejeY(unidadDe(tipo))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
           <Tooltip formatter={(v) => formato(Number(v))} />
           <Legend {...leyendaArriba} />
-          <Line dataKey="nominal" name="Nominal" stroke={color} strokeWidth={2.5} dot={false} type="monotone" connectNulls />
-          {tipo === 'dep' && <Line dataKey="efectiva" name="Efectivo" stroke={EFECTIVO} strokeWidth={2.5} dot={false} type="monotone" connectNulls />}
+          <Line dataKey="nominal" name={tipo === 'dep' ? 'Sin descuento' : 'Promedio'} stroke={color} strokeWidth={2.5} dot={false} type="monotone" connectNulls />
+          {tipo === 'dep' && <Line dataKey="efectiva" name="Efectiva" stroke={EFECTIVO} strokeWidth={2.5} dot={false} type="monotone" connectNulls />}
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -172,7 +172,7 @@ function TablaUnidades({ filas, tipo, mes, edificio, titulo }: { filas: FilaUnid
     { k: 'unidad', nombre: 'Unidad', valor: (f) => (/^\d+$/.test(f.unidad) ? Number(f.unidad) : f.unidad), ver: (f) => f.unidad },
     { k: 'tipologia', nombre: 'Tipología', valor: (f) => f.tipologia, ver: (f) => f.tipologia || '—', solo: 'dep' },
     { k: 'm2', nombre: 'm² útil', valor: (f) => f.m2, ver: (f) => (f.m2 === null ? '—' : f.m2.toLocaleString('es-CL', { maximumFractionDigits: 1 })), solo: 'dep' },
-    { k: 'actual', nombre: `Renta actual (${unidadDe(tipo)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo)), cursiva: (f) => f.actualInferido },
+    { k: 'actual', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} actual (${unidadDe(tipo)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo)), cursiva: (f) => f.actualInferido },
     { k: 'anterior', nombre: 'Hace 12 meses', valor: (f) => f.anterior, ver: (f) => (f.anterior === null ? 'Vacante' : uf(f.anterior, tipo)), cursiva: (f) => f.anteriorInferido },
     { k: 'variacion', nombre: 'Variación', valor: (f) => f.variacion, ver: (f) => pct(f.variacion, true), clase: (f) => colorVar(f.variacion) },
     { k: 'efectiva', nombre: 'Efectiva actual', valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo), cursiva: (f) => f.actualInferido, solo: 'dep' },
