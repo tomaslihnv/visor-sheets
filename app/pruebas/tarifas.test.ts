@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cifra, indicadores, porUnidad, registros, serieMensual, variaciones } from '../src/tarifas/datos'
+import { cifra, conGGCC, indicadores, porUnidad, registros, serieMensual, variaciones } from '../src/tarifas/datos'
 
 const fila = (tipo: string, unidad: string, m2: string, mes: string, renta: string, efectiva = renta, inferido = '0', tipologia = '1D+1B') =>
   ({ tipo, unidad, tipologia, m2_util: m2, mes, renta, renta_efectiva: efectiva, inferido })
@@ -87,5 +87,21 @@ describe('tarifas: vacancia desde la serie', () => {
     expect(sin[0].vacTotal).toBeNull()
     expect(serieMensual(sin, 'tipologia')[0].vacancia).toBe(0.5)
     expect(serieMensual(sin, 'total')[0].vacancia).toBe(0.5)
+  })
+})
+
+describe('tarifas: sumar GGCC', () => {
+  it('suma el gasto común a la renta sin descuento y a la efectiva; vacantes y unidades sin ggcc quedan igual', () => {
+    const regs = registros([
+      { ...fila('dep', '101', '40', '2026-01', '0.40', '0.38'), ggcc: '0.07' },
+      { ...fila('dep', '102', '40', '2026-01', ''), ggcc: '0.07' }, // vacante: sin ggcc
+      fila('dep', '103', '40', '2026-01', '0.50'), // la base aún no trae ggcc
+    ])
+    expect(regs.map((r) => r.ggcc)).toEqual([0.07, null, null])
+    const con = conGGCC(regs)
+    expect(con[0].renta).toBeCloseTo(0.47)
+    expect(con[0].efectiva).toBeCloseTo(0.45)
+    expect(con[1]).toBe(regs[1])
+    expect(con[2]).toBe(regs[2])
   })
 })

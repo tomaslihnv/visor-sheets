@@ -6,12 +6,12 @@ import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, R
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
-import { Mensaje, Tarjeta } from '../ui/Tarjeta'
+import { Casilla, Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
-import { indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
+import { conGGCC, indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
 const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
@@ -25,7 +25,12 @@ const colorVar = (v: number | null) => (v === null || Math.abs(v) < 0.0005 ? 'te
 
 export function Tarifas({ edificio }: { edificio: Edificio }) {
   const hoja = useHoja(edificio, 'serie')
-  const regs = useMemo(() => registros('datos' in hoja ? hoja.datos : []), [hoja])
+  const leidos = useMemo(() => registros('datos' in hoja ? hoja.datos : []), [hoja])
+  // "Sumar GGCC": todo (tarjetas, gráficos, tabla y Excel) pasa a renta + gasto común. Aparece cuando la base trae ggcc.
+  const hayGGCC = useMemo(() => leidos.some((r) => r.ggcc !== null), [leidos])
+  const [sumarGGCC, setSumarGGCC] = useState(false)
+  const gg = sumarGGCC && hayGGCC
+  const regs = useMemo(() => (gg ? conGGCC(leidos) : leidos), [leidos, gg])
   const tipos = TIPOS.filter(([t]) => regs.some((r) => r.tipo === t))
   const [tipoElegido, setTipo] = useState<Tipo>('dep')
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
@@ -54,6 +59,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
+      {hayGGCC && <Casilla etiqueta="Sumar GGCC" valor={sumarGGCC} onChange={setSumarGGCC} />}
       <SelectorMes etiqueta="Desde" valor={desde} min={primero} max={ultimo}
         atajos={[12, 24, 36].map((n) => ({ nombre: `Hace ${n} meses`, mes: [sumarMeses(ultimo, -n), primero].sort()[1] })).concat({ nombre: 'Desde el inicio', mes: primero })}
         onChange={setDesde} />
@@ -64,10 +70,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   if ('error' in hoja) return <Tarjeta titulo="Tarifas"><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
   if (!regs.length) return <Tarjeta titulo="Tarifas"><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
 
-  const titulo = filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]
+  const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
   return (
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" subtitulo={`${unidadDe(tipo)} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
+      <Tarjeta titulo="Tarifas" subtitulo={`${unidadDe(tipo)}${gg ? ' con GGCC' : ''} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
             <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} elegida={nombre === filtro}
