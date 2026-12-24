@@ -7,7 +7,7 @@ import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
 import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { EsqueletoGrafico } from '../ui/Esqueleto'
+import { Bloque, EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
@@ -85,7 +85,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   // Al cambiar, el contenido entra con el mismo fundido corto que las páginas del menú.
   const pastilla = <Pastilla valor={vista} onChange={cambiarVista} />
   const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? 'aparecer' : ''}>{hijo}</div>
-  if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />)
+  if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} cargandoInicio={hoja.cargando} encabezado={pastilla} />)
   // Incluir GGCC: junto a la pastilla (en el teléfono, dentro de los filtros), con el realce de la tipología elegida.
   const encabezado = !hayGGCC ? pastilla : (
     <div className="flex flex-wrap items-center gap-3">
@@ -93,7 +93,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       {botonGGCC('max-sm:hidden')}
     </div>
   )
-  if (hoja.cargando) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><EsqueletoGrafico tipo="lineas" /></Tarjeta>)
+  if (hoja.cargando) return entrar(<EsqueletoHistoricas encabezado={pastilla} />)
   if ('error' in hoja) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>)
   if (!regs.length) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>)
 
@@ -156,6 +156,38 @@ function FiltrosMovil({ activo, children }: { activo: boolean; children: ReactNo
       </button>
       <div className={`${abierto ? 'aparecer grid' : 'hidden'} basis-full grid-cols-2 items-end gap-3 rounded-xl bg-slate-50 p-3 sm:contents`}>{children}</div>
     </>
+  )
+}
+
+// Mientras se lee la base histórica: la misma estructura de la vista (datos, filtros, KPI, dos gráficos y la tabla).
+function EsqueletoHistoricas({ encabezado }: { encabezado: ReactNode }) {
+  const dato = (e: string) => [e, <Bloque className="mt-0.5 h-3.5 w-14" />] as [string, ReactNode]
+  const control = <Bloque className="h-9 w-36 rounded-lg max-sm:hidden" />
+  return (
+    <div className="space-y-6" role="status" aria-label="Cargando tarifas">
+      <Tarjeta titulo="Tarifas" encabezado={<div className="flex flex-wrap items-center gap-3">{encabezado}<Bloque className="h-8 w-28 rounded-full max-sm:hidden" /></div>} subtitulo={<Datos pares={[dato('Unidad'), dato('Mes actual')]} />}
+        controles={<>{control}{control}{control}<Bloque className="size-9 rounded-lg sm:hidden" /></>}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200 sm:px-3.5">
+              <Bloque className="h-3 w-16" />
+              <Bloque className="mt-2 h-7 w-28" />
+              <div className="mt-3 space-y-2">{Array.from({ length: 4 }, (_, j) => <div key={j} className="flex justify-between"><Bloque className="h-2.5 w-20" /><Bloque className="h-2.5 w-10" /></div>)}</div>
+            </div>
+          ))}
+        </div>
+      </Tarjeta>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[0, 1].map((i) => <Tarjeta key={i} titulo="" encabezado={<Bloque className="h-5 w-64 max-w-full" />}><EsqueletoGrafico tipo="lineas" /></Tarjeta>)}
+      </div>
+      <Tarjeta titulo="" encabezado={<Bloque className="h-5 w-72 max-w-full" />} subtitulo={<Datos pares={[dato('Actual'), dato('Comparado con')]} />}>
+        <div className="divide-y divide-slate-100">
+          {Array.from({ length: 10 }, (_, r) => (
+            <div key={r} className="flex gap-4 py-2.5">{Array.from({ length: 7 }, (_, i) => <Bloque key={i} className="h-3 flex-1" style={{ opacity: 1 - r * 0.07 }} />)}</div>
+          ))}
+        </div>
+      </Tarjeta>
+    </div>
   )
 }
 

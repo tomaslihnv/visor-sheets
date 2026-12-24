@@ -18,7 +18,7 @@ export function EsqueletoGrafico({ tipo = 'barras', alto = 'h-80' }: { tipo?: 'b
           <div className="esqueleto aspect-square h-4/5 rounded-full [mask:radial-gradient(circle,transparent_52%,#000_53%)]" />
         </div>
       ) : (
-        <div className="flex flex-1 gap-2 border-b-2 border-l-2 border-slate-200 pb-0 pl-2">
+        <div className="flex min-h-0 flex-1 gap-2 overflow-hidden border-b-2 border-l-2 border-slate-200 pb-0 pl-2">
           {tipo === 'barras'
             ? ALTURAS.map((h, i) => <div key={i} className="flex flex-1 items-end"><Bloque className="w-full rounded-b-none" style={{ height: `${h}%` }} /></div>)
             : (
