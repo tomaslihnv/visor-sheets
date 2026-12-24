@@ -6,7 +6,7 @@ import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, type ClaveMes } from '../datos/fechas'
 import { construirBodegas, construirEstacionamientos } from '../dominio/subterraneo'
-import { Mensaje, Tarjeta } from '../ui/Tarjeta'
+import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
 import { fechaAPI, valorUF } from '../datos/uf'
 import { canonActual, estatusActual, mesesDesde, ufDelDia, unidadesFoto, velocidadOcupacion, type Tripleta } from './foto'
@@ -154,6 +154,6 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
   )
 
   // Lo que en la planilla es el bloque "Inputs" queda como subtítulo.
-  const subtitulo = `UF del día: ${uf ? n(uf, 2) : 'sin dato'} · inicio de renta: ${inicio ? `${etiquetaMes(inicio)} (${meses} meses)` : 'sin dato'}`
+  const subtitulo = <Datos pares={[['UF del día', uf ? n(uf, 2) : '–'], ['Inicio de renta', inicio ? etiquetaMes(inicio) : '–'], ['Meses en renta', inicio ? meses : '–']]} />
   return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado} subtitulo={subtitulo}>{cuerpo}</Tarjeta>
 }
