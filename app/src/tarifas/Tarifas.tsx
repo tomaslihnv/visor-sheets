@@ -60,8 +60,13 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
   const controles = (
     <>
-      {hayGGCC && <Segmentado etiqueta="Tarifa" valor={sumarGGCC ? 'Renta + GGCC' : 'Solo renta'} opciones={['Solo renta', 'Renta + GGCC']}
-        onChange={(v) => setSumarGGCC(v === 'Renta + GGCC')} />}
+      {hayGGCC && (
+        <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
+          style={sumarGGCC ? { backgroundColor: edificio.color.linea } : undefined}
+          className={`self-end rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${sumarGGCC ? 'text-oscuro shadow-sm' : 'bg-slate-100 text-gris hover:text-oscuro'}`}>
+          Incluir GGCC
+        </button>
+      )}
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
