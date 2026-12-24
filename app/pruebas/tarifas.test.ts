@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cifra, indicadores, porUnidad, registros, serieMensual, variaciones } from '../src/tarifas/datos'
+import { cifra, conGGCC, indicadores, porUnidad, registros, serieMensual, variaciones } from '../src/tarifas/datos'
 
 const fila = (tipo: string, unidad: string, m2: string, mes: string, renta: string, efectiva = renta, inferido = '0', tipologia = '1D+1B') =>
   ({ tipo, unidad, tipologia, m2_util: m2, mes, renta, renta_efectiva: efectiva, inferido })
@@ -61,5 +61,47 @@ describe('tarifas', () => {
       fila('dep', '101', '40', '2026-03', '0.42', '0.40'),
     ]), '2026-03')
     expect(u).toEqual([{ unidad: '101', tipologia: '1D+1B', m2: 40, actual: 0.42, actualInferido: false, anterior: 0.4, anteriorInferido: true, variacion: expect.closeTo(0.05), efectiva: 0.4 }])
+  })
+})
+
+describe('tarifas: vacancia desde la serie', () => {
+  const conVac = (unidad: string, tipologia: string, renta: string, vt: string, vtot: string) =>
+    ({ ...fila('dep', unidad, '40', '2026-01', renta, renta, '0', tipologia), vacancia_tipologia: vt, vacancia_total: vtot })
+  const regs = registros([
+    conVac('101', '1D+1B', '0.40', '0.25', '0.1'),
+    conVac('102', '1D+1B', '0', '0.25', '0.1'), // renta 0 = vacante
+  ])
+
+  it('renta 0 cuenta como vacante', () => {
+    expect(regs[1].renta).toBeNull()
+    expect(regs[1].efectiva).toBeNull()
+  })
+
+  it('usa vacancia_tipologia para una tipología y vacancia_total para Todas (punto decimal)', () => {
+    expect(serieMensual(regs, 'tipologia')[0].vacancia).toBe(0.25)
+    expect(serieMensual(regs, 'total')[0].vacancia).toBe(0.1)
+  })
+
+  it('sin esas columnas, la calcula: unidades sin renta ÷ unidades', () => {
+    const sin = registros([fila('dep', '101', '40', '2026-01', '0.40'), fila('dep', '102', '40', '2026-01', '')])
+    expect(sin[0].vacTotal).toBeNull()
+    expect(serieMensual(sin, 'tipologia')[0].vacancia).toBe(0.5)
+    expect(serieMensual(sin, 'total')[0].vacancia).toBe(0.5)
+  })
+})
+
+describe('tarifas: sumar GGCC', () => {
+  it('suma el gasto común a la renta sin descuento y a la efectiva; vacantes y unidades sin ggcc quedan igual', () => {
+    const regs = registros([
+      { ...fila('dep', '101', '40', '2026-01', '0.40', '0.38'), ggcc: '0.07' },
+      { ...fila('dep', '102', '40', '2026-01', ''), ggcc: '0.07' }, // vacante: sin ggcc
+      fila('dep', '103', '40', '2026-01', '0.50'), // la base aún no trae ggcc
+    ])
+    expect(regs.map((r) => r.ggcc)).toEqual([0.07, null, null])
+    const con = conGGCC(regs)
+    expect(con[0].renta).toBeCloseTo(0.47)
+    expect(con[0].efectiva).toBeCloseTo(0.45)
+    expect(con[1]).toBe(regs[1])
+    expect(con[2]).toBe(regs[2])
   })
 })

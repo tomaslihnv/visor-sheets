@@ -1,17 +1,17 @@
 // Tarifas: seguimiento de precios desde la Base histórica de arriendo (pestaña _serie). Deptos en UF/m² útil,
-// estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² nominal vs efectivo, vacancia y variación mensual,
+// estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
 import { useMemo, useState } from 'react'
 import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
-import { Mensaje, Tarjeta } from '../ui/Tarjeta'
+import { Casilla, Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
-import { indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
+import { conGGCC, indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
 const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
@@ -25,7 +25,12 @@ const colorVar = (v: number | null) => (v === null || Math.abs(v) < 0.0005 ? 'te
 
 export function Tarifas({ edificio }: { edificio: Edificio }) {
   const hoja = useHoja(edificio, 'serie')
-  const regs = useMemo(() => registros('datos' in hoja ? hoja.datos : []), [hoja])
+  const leidos = useMemo(() => registros('datos' in hoja ? hoja.datos : []), [hoja])
+  // "Sumar GGCC": todo (tarjetas, gráficos, tabla y Excel) pasa a renta + gasto común. Aparece cuando la base trae ggcc.
+  const hayGGCC = useMemo(() => leidos.some((r) => r.ggcc !== null), [leidos])
+  const [sumarGGCC, setSumarGGCC] = useState(false)
+  const gg = sumarGGCC && hayGGCC
+  const regs = useMemo(() => (gg ? conGGCC(leidos) : leidos), [leidos, gg])
   const tipos = TIPOS.filter(([t]) => regs.some((r) => r.tipo === t))
   const [tipoElegido, setTipo] = useState<Tipo>('dep')
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
@@ -43,10 +48,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [desdeElegido, setDesde] = useState<ClaveMes | null>(null)
   const desde = [desdeElegido ?? sumarMeses(ultimo, -12), primero].sort()[1]
 
-  const serie = useMemo(() => serieMensual(grupo), [grupo])
+  const serie = useMemo(() => serieMensual(grupo, filtro ? 'tipologia' : 'total'), [grupo, filtro])
   const visible = serie.filter((p) => p.mes >= desde && p.mes <= ultimo)
   const kpis = useMemo(() => [['', delTipo] as const, ...tipologias.map((t) => [t, delTipo.filter((r) => r.tipologia === t)] as const)]
-    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[]), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
+    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
   const filas = useMemo(() => porUnidad(grupo, ultimo), [grupo, ultimo])
 
   const controles = (
@@ -54,6 +59,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
+      {hayGGCC && <Casilla etiqueta="Sumar GGCC" valor={sumarGGCC} onChange={setSumarGGCC} />}
       <SelectorMes etiqueta="Desde" valor={desde} min={primero} max={ultimo}
         atajos={[12, 24, 36].map((n) => ({ nombre: `Hace ${n} meses`, mes: [sumarMeses(ultimo, -n), primero].sort()[1] })).concat({ nombre: 'Desde el inicio', mes: primero })}
         onChange={setDesde} />
@@ -64,10 +70,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   if ('error' in hoja) return <Tarjeta titulo="Tarifas"><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
   if (!regs.length) return <Tarjeta titulo="Tarifas"><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
 
-  const titulo = filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]
+  const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
   return (
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" subtitulo={`${unidadDe(tipo)} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
+      <Tarjeta titulo="Tarifas" subtitulo={`${unidadDe(tipo)}${gg ? ' con GGCC' : ''} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
             <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} elegida={nombre === filtro}
@@ -77,7 +83,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'nominal vs efectivo' : 'promedio'} · ${titulo}`}>
+        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
           {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
         <Tarjeta exportable titulo={`Vacancia y variación · ${titulo}`}>
@@ -104,9 +110,9 @@ function TarjetaKpi({ nombre, k, tipo, elegida, onClick }: { nombre: string; k: 
     <button onClick={onClick} disabled={!onClick}
       className={`rounded-xl bg-white px-3 py-2.5 sm:px-3.5 text-left ring-1 transition-colors ${elegida ? 'ring-2 ring-acento' : 'ring-slate-200'} ${onClick ? 'hover:bg-slate-50' : 'cursor-default'}`}>
       <p className="text-xs font-semibold text-oscuro">{nombre}</p>
-      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.nominal, tipo)} <span className="text-xs font-medium text-gris">{unidadDe(tipo)}</span></p>
+      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.nominal, tipo)} <span className="text-xs font-medium text-gris max-sm:block">{unidadDe(tipo)}{tipo === 'dep' && ' sin descuento'}</span></p>
       <div className="mt-2 space-y-0.5 text-[11px]">
-        {tipo === 'dep' && fila('Efectivo', uf(k.efectiva, tipo))}
+        {tipo === 'dep' && fila('Efectiva', uf(k.efectiva, tipo))}
         {tipo === 'dep' && fila('Descuento implícito', pct(k.descuento))}
         {fila('Var. acumulada', pct(k.acumulada, true), colorVar(k.acumulada))}
         {fila('Vacancia', pct(k.vacancia))}
@@ -129,8 +135,8 @@ function GraficoPrecio({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; col
           <YAxis {...ejeY(unidadDe(tipo))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
           <Tooltip formatter={(v) => formato(Number(v))} />
           <Legend {...leyendaArriba} />
-          <Line dataKey="nominal" name="Nominal" stroke={color} strokeWidth={2.5} dot={false} type="monotone" connectNulls />
-          {tipo === 'dep' && <Line dataKey="efectiva" name="Efectivo" stroke={EFECTIVO} strokeWidth={2.5} dot={false} type="monotone" connectNulls />}
+          <Line dataKey="nominal" name={tipo === 'dep' ? 'Sin descuento' : 'Promedio'} stroke={color} strokeWidth={2.5} dot={false} type="monotone" connectNulls />
+          {tipo === 'dep' && <Line dataKey="efectiva" name="Efectiva" stroke={EFECTIVO} strokeWidth={2.5} dot={false} type="monotone" connectNulls />}
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -172,7 +178,7 @@ function TablaUnidades({ filas, tipo, mes, edificio, titulo }: { filas: FilaUnid
     { k: 'unidad', nombre: 'Unidad', valor: (f) => (/^\d+$/.test(f.unidad) ? Number(f.unidad) : f.unidad), ver: (f) => f.unidad },
     { k: 'tipologia', nombre: 'Tipología', valor: (f) => f.tipologia, ver: (f) => f.tipologia || '—', solo: 'dep' },
     { k: 'm2', nombre: 'm² útil', valor: (f) => f.m2, ver: (f) => (f.m2 === null ? '—' : f.m2.toLocaleString('es-CL', { maximumFractionDigits: 1 })), solo: 'dep' },
-    { k: 'actual', nombre: `Renta actual (${unidadDe(tipo)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo)), cursiva: (f) => f.actualInferido },
+    { k: 'actual', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} actual (${unidadDe(tipo)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo)), cursiva: (f) => f.actualInferido },
     { k: 'anterior', nombre: 'Hace 12 meses', valor: (f) => f.anterior, ver: (f) => (f.anterior === null ? 'Vacante' : uf(f.anterior, tipo)), cursiva: (f) => f.anteriorInferido },
     { k: 'variacion', nombre: 'Variación', valor: (f) => f.variacion, ver: (f) => pct(f.variacion, true), clase: (f) => colorVar(f.variacion) },
     { k: 'efectiva', nombre: 'Efectiva actual', valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo), cursiva: (f) => f.actualInferido, solo: 'dep' },
