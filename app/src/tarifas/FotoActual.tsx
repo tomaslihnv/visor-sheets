@@ -1,10 +1,10 @@
-// Detalle de tarifas actuales: inputs, estatus, canon y velocidad de renta / ocupación, como los cuadros de
+// Detalle de tarifas actuales: estatus, canon y velocidad de renta / ocupación, como los cuadros de
 // "Evolución de Arriendos" del Rent Roll y con sus mismos colores (cálculos en foto.ts). Lee EA, EST, BOD y UF;
 // el inicio de renta viene de la base histórica.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
-import { etiquetaMes, mesActual, type ClaveMes } from '../datos/fechas'
+import { etiquetaMes, type ClaveMes } from '../datos/fechas'
 import { construirBodegas, construirEstacionamientos } from '../dominio/subterraneo'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoTabla } from '../ui/Esqueleto'
@@ -25,9 +25,9 @@ const celda = 'px-2 py-1.5 text-right whitespace-nowrap tabular-nums'
 // Primera columna fija al deslizar: hereda el fondo de su fila.
 const primera = 'sticky left-0 z-10 pl-2 pr-3 text-left!'
 
-function Cuadro({ children, ancho = '' }: { children: ReactNode; ancho?: string }) {
+function Cuadro({ children }: { children: ReactNode }) {
   return (
-    <div className={`min-w-0 overflow-x-auto ${ancho}`}>
+    <div className="min-w-0 overflow-x-auto">
       <table className="w-full bg-white text-[13px] text-oscuro">{children}</table>
     </div>
   )
@@ -68,21 +68,6 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
   else cuerpo = (
     <div className="space-y-8">
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-8">
-          <Cuadro ancho="max-w-md">
-            <thead><Titulo texto="Inputs" columnas={4} /></thead>
-            <tbody>
-              <tr className="border-b border-slate-100">
-                <td className={`${celda} text-left!`}>Inicio renta</td><td className={celda}>{inicio ? etiquetaMes(inicio) : '—'}</td>
-                <td className={`${celda} text-left!`}>Meses de renta</td><td className={celda}>{meses ?? '—'}</td>
-              </tr>
-              <tr>
-                <td className={`${celda} text-left!`}>UF del día</td><td className={celda}>{uf ? n(uf, 2) : '—'}</td>
-                <td className={`${celda} text-left!`}>Mes</td><td className={celda}>{etiquetaMes(mesActual())}</td>
-              </tr>
-            </tbody>
-          </Cuadro>
-
           <Cuadro>
             <thead>
               <Titulo texto="Estatus actual" columnas={8} />
@@ -103,7 +88,6 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
               })}
             </tbody>
           </Cuadro>
-        </div>
 
         <Cuadro>
           <thead>
@@ -169,5 +153,7 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
     </div>
   )
 
-  return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado}>{cuerpo}</Tarjeta>
+  // Lo que en la planilla es el bloque "Inputs" queda como subtítulo.
+  const subtitulo = `UF del día: ${uf ? n(uf, 2) : 'sin dato'} · inicio de renta: ${inicio ? `${etiquetaMes(inicio)} (${meses} meses)` : 'sin dato'}`
+  return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado} subtitulo={subtitulo}>{cuerpo}</Tarjeta>
 }
