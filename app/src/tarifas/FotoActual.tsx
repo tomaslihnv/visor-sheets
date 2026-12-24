@@ -7,7 +7,7 @@ import { useHoja } from '../datos/hojas'
 import { etiquetaMes, type ClaveMes } from '../datos/fechas'
 import { construirBodegas, construirEstacionamientos } from '../dominio/subterraneo'
 import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { EsqueletoTabla } from '../ui/Esqueleto'
+import { Bloque } from '../ui/Esqueleto'
 import { fechaAPI, valorUF } from '../datos/uf'
 import { canonActual, estatusActual, mesesDesde, ufDelDia, unidadesFoto, velocidadOcupacion, type Tripleta } from './foto'
 
@@ -44,16 +44,24 @@ const Encabezados = ({ nombres }: { nombres: string[] }) => (
 )
 const Separador = ({ columnas }: { columnas: number }) => <tr><td colSpan={columnas} className="h-3 bg-white" /></tr>
 
-export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edificio; inicio: ClaveMes | null; encabezado: ReactNode }) {
+// Celda pendiente: mientras falta el dato que la alimenta, un bloque gris del ancho de un número.
+const P = <Bloque className="ml-auto h-3 w-12" />
+const NOMBRE_P = <Bloque className="h-3 w-24" />
+
+// Filas de relleno mientras se lee EA: la misma estructura que el cuadro final (3 tipologías, subtotal, est. y bod.).
+const RELLENO = ['a', 'b', 'c']
+
+export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { edificio: Edificio; inicio: ClaveMes | null; cargandoInicio: boolean; encabezado: ReactNode }) {
   const ea = useHoja(edificio, 'estatus'), est = useHoja(edificio, 'est'), bod = useHoja(edificio, 'bod'), hojaUF = useHoja(edificio, 'uf')
   const us = useMemo(() => unidadesFoto('datos' in ea ? ea.datos : []), [ea])
   const estac = useMemo(() => construirEstacionamientos('datos' in est ? est.datos : []), [est])
   const bodegas = useMemo(() => construirBodegas('datos' in bod ? bod.datos : []), [bod])
-  // UF del día desde la pestaña UF; si no está, desde mindicador.cl.
+  // UF del día desde la pestaña UF; si no está, desde mindicador.cl (undefined = todavía preguntando).
   const ufPlanilla = useMemo(() => ufDelDia('datos' in hojaUF ? hojaUF.datos : []), [hojaUF])
-  const [ufRespaldo, setUfRespaldo] = useState<number | null>(null)
+  const [ufRespaldo, setUfRespaldo] = useState<number | null | undefined>(undefined)
   useEffect(() => { if (!hojaUF.cargando && ufPlanilla === null) valorUF(fechaAPI(new Date())).then(setUfRespaldo) }, [hojaUF.cargando, ufPlanilla])
-  const uf = ufPlanilla ?? ufRespaldo
+  const uf = ufPlanilla ?? ufRespaldo ?? null
+  const ufPend = hojaUF.cargando || (ufPlanilla === null && ufRespaldo === undefined)
   const meses = mesesDesde(inicio)
 
   const estatus = useMemo(() => estatusActual(us, estac, bodegas), [us, estac, bodegas])
@@ -61,33 +69,45 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
   const velocidad = useMemo(() => velocidadOcupacion(us, meses, uf), [us, meses, uf])
   const vivienda = (nombre: string) => !['Estacionamientos', 'Bodegas'].includes(nombre)
 
-  let cuerpo
-  if (ea.cargando) cuerpo = <EsqueletoTabla filas={8} columnas={8} />
-  else if ('error' in ea) cuerpo = <Mensaje>No se pudo leer EA: {ea.error}</Mensaje>
-  else if (!us.length) cuerpo = <Mensaje>EA no tiene unidades.</Mensaje>
-  else cuerpo = (
+  if ('error' in ea) return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado}><Mensaje>No se pudo leer EA: {ea.error}</Mensaje></Tarjeta>
+  if (!ea.cargando && !us.length) return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado}><Mensaje>EA no tiene unidades.</Mensaje></Tarjeta>
+
+  // Orden fijo de filas: tipologías, subtotal, estacionamientos y bodegas. Cada parte queda pendiente hasta que llega su hoja.
+  type Parte<F> = { clave: string; nombre: ReactNode; fila: F | null; sub?: boolean }
+  function partes<F extends { nombre: string }>(filas: F[]): Parte<F>[] {
+    const viv: Parte<F>[] = ea.cargando
+      ? [...RELLENO.map((c) => ({ clave: c, nombre: NOMBRE_P, fila: null })), { clave: 'sub', nombre: 'Subtotal vivienda', fila: null, sub: true }]
+      : filas.filter((f) => vivienda(f.nombre)).map((f) => ({ clave: f.nombre, nombre: f.nombre, fila: f, sub: f.nombre === 'Subtotal vivienda' }))
+    const simple = (nombre: string, h: typeof est) => h.cargando
+      ? [{ clave: nombre, nombre, fila: null }]
+      : filas.filter((f) => f.nombre === nombre).map((f) => ({ clave: nombre, nombre, fila: f }))
+    return [...viv, ...simple('Estacionamientos', est), ...simple('Bodegas', bod)]
+  }
+  const claseFila = (sub?: boolean) => (sub ? 'border-t-2 border-[#44546a] font-bold' : 'border-b border-slate-100')
+
+  const cuerpo = (
     <div className="space-y-8">
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <Cuadro>
-            <thead>
-              <Titulo texto="Estatus actual" columnas={8} />
-              <Encabezados nombres={['Tipología', 'Total', 'Pilotos', 'Contratos', 'Otro', 'Disp.', 'Neta (%)', 'Bruta (%)']} />
-            </thead>
-            <tbody>
-              {estatus.map((f) => {
-                const sub = f.nombre === 'Subtotal vivienda'
-                const fila = (
-                  <tr key={f.nombre} className={sub ? 'border-t-2 border-[#44546a] font-bold' : 'border-b border-slate-100'}>
-                    <td className={`${celda} ${primera} bg-white`}>{f.nombre}</td>
-                    <td className={celda}>{f.total}</td><td className={celda}>{f.pilotos || '—'}</td><td className={celda}>{f.contratos}</td>
-                    <td className={celda}>{f.otro || '—'}</td><td className={celda}>{f.disp}</td>
-                    <td className={celda}>{pct(f.neta)}</td><td className={`${celda} ${sub ? CLAVE : ''}`}>{pct(f.bruta)}</td>
-                  </tr>
-                )
-                return sub ? [fila, <Separador key="sep" columnas={8} />] : fila
-              })}
-            </tbody>
-          </Cuadro>
+        <Cuadro>
+          <thead>
+            <Titulo texto="Estatus actual" columnas={8} />
+            <Encabezados nombres={['Tipología', 'Total', 'Pilotos', 'Contratos', 'Otro', 'Disp.', 'Neta (%)', 'Bruta (%)']} />
+          </thead>
+          <tbody>
+            {partes(estatus).map(({ clave, nombre, fila: f, sub }) => {
+              const v = (x: ReactNode) => (f ? x : P)
+              const tr = (
+                <tr key={clave} className={claseFila(sub)}>
+                  <td className={`${celda} ${primera} bg-white`}>{nombre}</td>
+                  <td className={celda}>{v(f?.total)}</td><td className={celda}>{v(f?.pilotos || '—')}</td><td className={celda}>{v(f?.contratos)}</td>
+                  <td className={celda}>{v(f?.otro || '—')}</td><td className={celda}>{v(f?.disp)}</td>
+                  <td className={celda}>{v(f && pct(f.neta))}</td><td className={`${celda} ${sub ? CLAVE : ''}`}>{v(f && pct(f.bruta))}</td>
+                </tr>
+              )
+              return sub ? [tr, <Separador key="sep" columnas={8} />] : tr
+            })}
+          </tbody>
+        </Cuadro>
 
         <Cuadro>
           <thead>
@@ -95,18 +115,19 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
             <Encabezados nombres={['Tipología', 'm² total', 'm² contratos', 'm² prom.', 'Canon UF', 'Canon CLP', 'UF/m²', 'Canon p90']} />
           </thead>
           <tbody>
-            {canon.map((f) => {
-              const sub = f.nombre === 'Subtotal vivienda'
-              const fila = (
-                <tr key={f.nombre} className={sub ? 'border-t-2 border-[#44546a] font-bold' : 'border-b border-slate-100'}>
-                  <td className={`${celda} ${primera} bg-white`}>{f.nombre}</td>
-                  <td className={celda}>{vivienda(f.nombre) ? n(f.m2Total, 1) : ''}</td><td className={celda}>{vivienda(f.nombre) ? n(f.m2Contratos, 1) : ''}</td>
-                  <td className={celda}>{vivienda(f.nombre) ? n(f.m2Prom, 1) : ''}</td>
-                  <td className={celda}>{n(f.canonUF, 2)}</td><td className={celda}>{clp(f.canonCLP)}</td>
-                  <td className={`${celda} ${sub ? CLAVE : ''}`}>{vivienda(f.nombre) ? n(f.ufm2, 3) : ''}</td><td className={celda}>{clp(f.p90)}</td>
+            {partes(canon).map(({ clave, nombre, fila: f, sub }) => {
+              const viv = typeof nombre !== 'string' || vivienda(nombre)
+              const v = (x: ReactNode, conUF = false) => (!f || (conUF && ufPend) ? P : x)
+              const tr = (
+                <tr key={clave} className={claseFila(sub)}>
+                  <td className={`${celda} ${primera} bg-white`}>{nombre}</td>
+                  <td className={celda}>{viv && v(f && n(f.m2Total, 1))}</td><td className={celda}>{viv && v(f && n(f.m2Contratos, 1))}</td>
+                  <td className={celda}>{viv && v(f && n(f.m2Prom, 1))}</td>
+                  <td className={celda}>{v(f && n(f.canonUF, 2), true)}</td><td className={celda}>{v(f && clp(f.canonCLP))}</td>
+                  <td className={`${celda} ${sub ? CLAVE : ''}`}>{viv && v(f && n(f.ufm2, 3), true)}</td><td className={celda}>{v(f && clp(f.p90))}</td>
                 </tr>
               )
-              return sub ? [fila, <Separador key="sep" columnas={8} />] : fila
+              return sub ? [tr, <Separador key="sep" columnas={8} />] : tr
             })}
           </tbody>
         </Cuadro>
@@ -129,30 +150,45 @@ export function FotoActual({ edificio, inicio, encabezado }: { edificio: Edifici
           </tr>
         </thead>
         <tbody>
-          {velocidad.map((f) => {
-            const fondo = f.nivel === 'total' ? BANDA : f.nivel === 'tipologia' ? TIPOLOGIA : 'bg-white'
-            const tres = (t: Tripleta, ver: (v: number | null) => string) =>
-              t.map((v, i) => <td key={i} className={`${celda} ${fondo} ${i === 0 ? 'border-l border-slate-300' : ''}`}>{ver(v)}</td>)
-            return (
-              <tr key={`${f.nivel}${f.nombre}`} className="border-b border-slate-100">
-                <td className={`${celda} ${primera} ${fondo}`}>{f.nombre}</td>
-                <td className={`${celda} ${fondo}`}>{n(f.velocidad, 1)}</td><td className={`${celda} ${fondo}`}>{pct(f.ocupUnidades)}</td>
-                <td className={`${celda} ${fondo}`}>{pct(f.ocupM2)}</td><td className={`${celda} ${fondo}`}>{pct(f.ocupIngreso)}</td>
-                {tres(f.unidades, (v) => n(v))}
-                {tres(f.m2, (v) => n(v, 0))}
-                {tres(f.m2Prom, (v) => n(v, 1))}
-                {tres(f.ufm2, (v) => n(v, 2))}
-                {tres(f.ggcc, (v) => n(v))}
-                {tres(f.canon, (v) => n(v))}
-              </tr>
-            )
-          })}
+          {ea.cargando
+            ? (['tipologia', 'subtipo', 'subtipo', 'tipologia', 'subtipo', 'tipologia', 'total'] as const).map((nivel, r) => {
+                const fondo = nivel === 'total' ? BANDA : nivel === 'tipologia' ? TIPOLOGIA : 'bg-white'
+                return (
+                  <tr key={r} className="border-b border-slate-100">
+                    <td className={`${celda} ${primera} ${fondo}`}>{nivel === 'total' ? 'Total' : NOMBRE_P}</td>
+                    {Array.from({ length: 22 }, (_, i) => <td key={i} className={`${celda} ${fondo} ${i >= 4 && (i - 4) % 3 === 0 ? 'border-l border-slate-300' : ''}`}>{P}</td>)}
+                  </tr>
+                )
+              })
+            : velocidad.map((f) => {
+                const fondo = f.nivel === 'total' ? BANDA : f.nivel === 'tipologia' ? TIPOLOGIA : 'bg-white'
+                const tres = (t: Tripleta, ver: (v: number | null) => string, pend = false) =>
+                  t.map((v, i) => <td key={i} className={`${celda} ${fondo} ${i === 0 ? 'border-l border-slate-300' : ''}`}>{pend ? P : ver(v)}</td>)
+                return (
+                  <tr key={`${f.nivel}${f.nombre}`} className="border-b border-slate-100">
+                    <td className={`${celda} ${primera} ${fondo}`}>{f.nombre}</td>
+                    <td className={`${celda} ${fondo}`}>{cargandoInicio ? P : n(f.velocidad, 1)}</td><td className={`${celda} ${fondo}`}>{pct(f.ocupUnidades)}</td>
+                    <td className={`${celda} ${fondo}`}>{pct(f.ocupM2)}</td><td className={`${celda} ${fondo}`}>{pct(f.ocupIngreso)}</td>
+                    {tres(f.unidades, (v) => n(v))}
+                    {tres(f.m2, (v) => n(v, 0))}
+                    {tres(f.m2Prom, (v) => n(v, 1))}
+                    {tres(f.ufm2, (v) => n(v, 2), ufPend)}
+                    {tres(f.ggcc, (v) => n(v))}
+                    {tres(f.canon, (v) => n(v))}
+                  </tr>
+                )
+              })}
         </tbody>
       </Cuadro>
     </div>
   )
 
   // Lo que en la planilla es el bloque "Inputs" queda como subtítulo.
-  const subtitulo = <Datos pares={[['UF del día', uf ? n(uf, 2) : '–'], ['Inicio de renta', inicio ? etiquetaMes(inicio) : '–'], ['Meses en renta', inicio ? meses : '–']]} />
+  const dato = (pend: boolean, v: ReactNode) => (pend ? <Bloque className="mt-0.5 h-3.5 w-14" /> : v)
+  const subtitulo = <Datos pares={[
+    ['UF del día', dato(ufPend, uf ? n(uf, 2) : '–')],
+    ['Inicio de renta', dato(cargandoInicio, inicio ? etiquetaMes(inicio) : '–')],
+    ['Meses en renta', dato(cargandoInicio, inicio ? meses : '–')],
+  ]} />
   return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado} subtitulo={subtitulo}>{cuerpo}</Tarjeta>
 }
