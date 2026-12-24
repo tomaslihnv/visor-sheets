@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react'
 import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
-import { etiquetaMes, etiquetaMesLarga, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
-import { Mensaje, Tarjeta } from '../ui/Tarjeta'
+import { etiquetaMes, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
+import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
@@ -60,13 +60,6 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
   const controles = (
     <>
-      {hayGGCC && (
-        <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
-          style={sumarGGCC ? { backgroundColor: edificio.color.linea } : undefined}
-          className={`self-end rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${sumarGGCC ? 'text-oscuro shadow-sm' : 'bg-slate-100 text-gris hover:text-oscuro'}`}>
-          Incluir GGCC
-        </button>
-      )}
       {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
         onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
@@ -79,6 +72,16 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   // Pastilla arriba: tarifas históricas (base histórica) o el detalle actual (cuadros de Evolución de Arriendos).
   const pastilla = <Pastilla valor={vista} onChange={setVista} />
   if (vista === 'actuales') return <FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />
+  // Incluir GGCC: junto a la pastilla, con el mismo realce que la tarjeta de tipología elegida.
+  const encabezado = !hayGGCC ? pastilla : (
+    <div className="flex flex-wrap items-center gap-3">
+      {pastilla}
+      <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
+        className={`rounded-full bg-white px-4 py-1.5 text-sm font-semibold transition-colors max-sm:px-3 max-sm:text-xs ${sumarGGCC ? 'text-acento ring-2 ring-acento' : 'text-gris ring-1 ring-slate-200 hover:bg-slate-50 hover:text-oscuro'}`}>
+        Incluir GGCC
+      </button>
+    </div>
+  )
   if (hoja.cargando) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><EsqueletoGrafico tipo="lineas" /></Tarjeta>
   if ('error' in hoja) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
   if (!regs.length) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
@@ -86,7 +89,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
   return (
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" encabezado={pastilla} subtitulo={`${unidadDe(tipo)}${gg ? ' con GGCC' : ''} · actual: ${etiquetaMesLarga(ultimo)} · variación desde ${etiquetaMesLarga(desde)}`} controles={controles}>
+      <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo) + (gg ? ' + GGCC' : '')], ['Mes actual', etiquetaMes(ultimo)]]} />} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
             <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} elegida={nombre === filtro}
@@ -224,7 +227,7 @@ function TablaUnidades({ filas, tipo, mes, edificio, titulo }: { filas: FilaUnid
   const ordenar = (k: string) => setOrden((o) => ({ k, asc: o.k === k ? !o.asc : true }))
 
   return (
-    <Tarjeta titulo={`Seguimiento de tarifas por unidad · ${titulo}`} subtitulo={`${etiquetaMesLarga(mes)} vs ${etiquetaMesLarga(sumarMeses(mes, -12))}. En cursiva, valores inferidos (huecos entre contratos antes de PopEstate).`}
+    <Tarjeta titulo={`Seguimiento de tarifas por unidad · ${titulo}`} subtitulo={<Datos pares={[['Actual', etiquetaMes(mes)], ['Comparado con', etiquetaMes(sumarMeses(mes, -12))], ['Inferido (antes de PopEstate)', <i className="font-normal">0,000</i>]]} />}
       controles={<BotonExcel deshabilitado={!filas.length} bajar={async () => {
         const { descargarTarifas } = await import('./excel')
         await descargarTarifas(ordenadas, { edificio: edificio.nombre, tipo, mes, titulo }, `Tarifas ${edificio.corto} ${titulo} ${mes}.xlsx`)
