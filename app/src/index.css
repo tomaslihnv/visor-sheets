@@ -43,14 +43,9 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
 .entrar-izq { animation: entrar-izq 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes entrar-der { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
 @keyframes entrar-izq { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
-.pastilla-der { animation: pastilla-der 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-.pastilla-izq { animation: pastilla-izq 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-/* Con `translate` (no transform): es la propiedad que usa translate-x-full de Tailwind 4; si no, se suman. */
-@keyframes pastilla-der { from { translate: 0 0; } to { translate: 100% 0; } }
-@keyframes pastilla-izq { from { translate: 100% 0; } to { translate: 0 0; } }
 /* En el teléfono, sólo fundido: el desplazamiento lateral ensancha la página mientras dura. */
 @media (max-width: 639px) { .entrar-der, .entrar-izq { animation-name: aparecer; } }
-@media (prefers-reduced-motion: reduce) { .entrar-der, .entrar-izq, .pastilla-der, .pastilla-izq { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .entrar-der, .entrar-izq { animation: none; } }
 
 /* ── Pantalla de inicio: intro y rotación de fotos ─────────────────────────────── */
 /* Curva "editorial" de los sitios premiados: arranca lento, acelera y frena suave. */

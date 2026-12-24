@@ -83,7 +83,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
   // Pastilla arriba: tarifas históricas (base histórica) o el detalle actual (cuadros de Evolución de Arriendos).
   // Al cambiar, el contenido entra desde el lado hacia el que se mueve la pastilla.
-  const pastilla = <Pastilla valor={vista} onChange={cambiarVista} animar={animar} />
+  const pastilla = <Pastilla valor={vista} onChange={cambiarVista} />
   const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? (vista === 'actuales' ? 'entrar-der' : 'entrar-izq') : ''}>{hijo}</div>
   if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />)
   // Incluir GGCC: junto a la pastilla (en el teléfono, dentro de los filtros), con el realce de la tipología elegida.
@@ -126,12 +126,12 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 type Vista = 'historicas' | 'actuales'
 const VISTAS: [Vista, string, string][] = [['historicas', 'Tarifas históricas', 'Históricas'], ['actuales', 'Detalle de tarifas actuales', 'Detalle actual']]
 
-// Selector de vista tipo interruptor: el fondo blanco se desliza bajo la opción elegida.
-function Pastilla({ valor, onChange, animar }: { valor: Vista; onChange: (v: Vista) => void; animar: boolean }) {
+// Selector de vista tipo interruptor: el fondo blanco marca la opción elegida (sin animación).
+function Pastilla({ valor, onChange }: { valor: Vista; onChange: (v: Vista) => void }) {
   const a = valor === 'actuales'
   return (
     <div className="relative grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:w-full max-sm:text-xs sm:inline-grid" role="tablist">
-      <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 ${a ? 'translate-x-full' : ''} ${animar ? (a ? 'pastilla-der' : 'pastilla-izq') : ''}`} />
+      <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 ${a ? 'translate-x-full' : ''}`} />
       {VISTAS.map(([v, nombre, corto]) => (
         <button key={v} role="tab" aria-selected={valor === v} onClick={() => valor !== v && onChange(v)}
           className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}><span className="max-sm:hidden">{nombre}</span><span className="sm:hidden">{corto}</span></button>
