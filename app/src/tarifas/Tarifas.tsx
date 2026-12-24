@@ -11,6 +11,7 @@ import { EsqueletoGrafico } from '../ui/Esqueleto'
 import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
+import { FotoActual } from './FotoActual'
 import { conGGCC, indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
@@ -27,6 +28,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const hoja = useHoja(edificio, 'serie')
   const leidos = useMemo(() => registros('datos' in hoja ? hoja.datos : []), [hoja])
   // "Sumar GGCC": todo (tarjetas, gráficos, tabla y Excel) pasa a renta + gasto común. Aparece cuando la base trae ggcc.
+  // Inicio de renta del edificio (velocidad de renta en la foto actual): primer mes con renta de algún depto.
+  const inicioRenta = useMemo(() => leidos.filter((r) => r.tipo === 'dep' && r.renta !== null).map((r) => r.mes).sort()[0] ?? null, [leidos])
   const hayGGCC = useMemo(() => leidos.some((r) => r.ggcc !== null), [leidos])
   const [sumarGGCC, setSumarGGCC] = useState(false)
   const gg = sumarGGCC && hayGGCC
@@ -81,6 +84,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
           ))}
         </div>
       </Tarjeta>
+
+      <FotoActual edificio={edificio} inicio={inicioRenta} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
