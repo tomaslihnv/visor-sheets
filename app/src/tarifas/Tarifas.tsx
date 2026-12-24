@@ -41,7 +41,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [vista, setVista] = useState<Vista>('historicas')
   const [animar, setAnimar] = useState(false) // sólo tras un cambio de vista, no al cargar
   // Al cambiar, vuelve arriba para que la pastilla no quede bajo el menú fijo.
-  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v); scrollTo({ top: 0, behavior: 'smooth' }) }
+  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v); scrollTo({ top: 0 }) }
 
   const delTipo = useMemo(() => regs.filter((r) => r.tipo === tipo), [regs, tipo])
   const tipologias = useMemo(() => (tipo === 'dep' ? [...new Set(delTipo.map((r) => r.tipologia).filter(Boolean))].sort(ordenTipologia) : []), [delTipo, tipo])
@@ -82,9 +82,9 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   )
 
   // Pastilla arriba: tarifas históricas (base histórica) o el detalle actual (cuadros de Evolución de Arriendos).
-  // Al cambiar, el contenido entra desde el lado hacia el que se mueve la pastilla.
+  // Al cambiar, el contenido entra con el mismo fundido corto que las páginas del menú.
   const pastilla = <Pastilla valor={vista} onChange={cambiarVista} />
-  const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? (vista === 'actuales' ? 'entrar-der' : 'entrar-izq') : ''}>{hijo}</div>
+  const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? 'aparecer' : ''}>{hijo}</div>
   if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />)
   // Incluir GGCC: junto a la pastilla (en el teléfono, dentro de los filtros), con el realce de la tipología elegida.
   const encabezado = !hayGGCC ? pastilla : (
