@@ -38,10 +38,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [tipoElegido, setTipo] = useState<Tipo>('dep')
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
   const [tipologia, setTipologia] = useState('')
-  const [vista, setVista] = useState<Vista>('historicas')
+  const [vista, setVista] = useState<Vista>(ultimaVista)
   const [animar, setAnimar] = useState(false) // sólo tras un cambio de vista, no al cargar
   // Al cambiar, vuelve arriba para que la pastilla no quede bajo el menú fijo.
-  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v); scrollTo({ top: 0 }) }
+  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(ultimaVista = v); scrollTo({ top: 0 }) }
 
   const delTipo = useMemo(() => regs.filter((r) => r.tipo === tipo), [regs, tipo])
   const tipologias = useMemo(() => (tipo === 'dep' ? [...new Set(delTipo.map((r) => r.tipologia).filter(Boolean))].sort(ordenTipologia) : []), [delTipo, tipo])
@@ -124,6 +124,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 }
 
 type Vista = 'historicas' | 'actuales'
+// La vista elegida sobrevive al cambio de edificio (la página se vuelve a montar con otra key).
+let ultimaVista: Vista = 'historicas'
 const VISTAS: [Vista, string, string][] = [['historicas', 'Tarifas históricas', 'Históricas'], ['actuales', 'Detalle de tarifas actuales', 'Detalle actual']]
 
 // Selector de vista tipo interruptor: el fondo blanco marca la opción elegida (sin animación).
