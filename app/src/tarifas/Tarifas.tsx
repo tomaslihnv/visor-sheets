@@ -1,7 +1,7 @@
 // Tarifas: seguimiento de precios desde la Base histórica de arriendo (pestaña _serie). Deptos en UF/m² útil,
 // estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
@@ -39,6 +39,8 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
   const [tipologia, setTipologia] = useState('')
   const [vista, setVista] = useState<Vista>('historicas')
+  const [animar, setAnimar] = useState(false) // sólo tras un cambio de vista, no al cargar
+  const cambiarVista = (v: Vista) => { setAnimar(true); setVista(v) }
 
   const delTipo = useMemo(() => regs.filter((r) => r.tipo === tipo), [regs, tipo])
   const tipologias = useMemo(() => (tipo === 'dep' ? [...new Set(delTipo.map((r) => r.tipologia).filter(Boolean))].sort(ordenTipologia) : []), [delTipo, tipo])
@@ -58,36 +60,44 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
     .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
   const filas = useMemo(() => porUnidad(grupo, ultimo), [grupo, ultimo])
 
+  const botonGGCC = (clase: string) => (
+    <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
+      className={`rounded-full bg-white px-4 py-1.5 text-sm font-semibold transition-colors max-sm:text-xs ${clase} ${sumarGGCC ? 'text-acento ring-2 ring-acento' : 'text-gris ring-1 ring-slate-200 hover:bg-slate-50 hover:text-oscuro'}`}>
+      Incluir GGCC
+    </button>
+  )
+  // En el teléfono los filtros van plegados tras un botón (con un punto si alguno no está en su valor por defecto).
   const controles = (
-    <>
-      {tipos.length > 1 && <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
-        onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} />}
+    <FiltrosMovil activo={gg || !!filtro || tipo !== 'dep' || desdeElegido !== null}>
+      {hayGGCC && botonGGCC('col-span-2 py-2 sm:hidden')}
+      {tipos.length > 1 && <div className="col-span-2 sm:contents [&_button]:flex-1 sm:[&_button]:flex-none">
+        <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
+          onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} /></div>}
       {tipo === 'dep' && <Desplegable etiqueta="Tipología" valor={filtro} opciones={tipologias} onChange={setTipologia} />}
       <SelectorMes etiqueta="Desde" valor={desde} min={primero} max={ultimo}
         atajos={[12, 24, 36].map((n) => ({ nombre: `Hace ${n} meses`, mes: [sumarMeses(ultimo, -n), primero].sort()[1] })).concat({ nombre: 'Desde el inicio', mes: primero })}
         onChange={setDesde} />
-    </>
+    </FiltrosMovil>
   )
 
   // Pastilla arriba: tarifas históricas (base histórica) o el detalle actual (cuadros de Evolución de Arriendos).
-  const pastilla = <Pastilla valor={vista} onChange={setVista} />
-  if (vista === 'actuales') return <FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />
-  // Incluir GGCC: junto a la pastilla, con el mismo realce que la tarjeta de tipología elegida.
+  // Al cambiar, el contenido entra desde el lado hacia el que se mueve la pastilla.
+  const pastilla = <Pastilla valor={vista} onChange={cambiarVista} animar={animar} />
+  const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? (vista === 'actuales' ? 'entrar-der' : 'entrar-izq') : ''}>{hijo}</div>
+  if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} encabezado={pastilla} />)
+  // Incluir GGCC: junto a la pastilla (en el teléfono, dentro de los filtros), con el realce de la tipología elegida.
   const encabezado = !hayGGCC ? pastilla : (
     <div className="flex flex-wrap items-center gap-3">
       {pastilla}
-      <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
-        className={`rounded-full bg-white px-4 py-1.5 text-sm font-semibold transition-colors max-sm:px-3 max-sm:text-xs ${sumarGGCC ? 'text-acento ring-2 ring-acento' : 'text-gris ring-1 ring-slate-200 hover:bg-slate-50 hover:text-oscuro'}`}>
-        Incluir GGCC
-      </button>
+      {botonGGCC('max-sm:hidden')}
     </div>
   )
-  if (hoja.cargando) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><EsqueletoGrafico tipo="lineas" /></Tarjeta>
-  if ('error' in hoja) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>
-  if (!regs.length) return <Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>
+  if (hoja.cargando) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><EsqueletoGrafico tipo="lineas" /></Tarjeta>)
+  if ('error' in hoja) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>)
+  if (!regs.length) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>)
 
   const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
-  return (
+  return entrar(
     <div className="space-y-6">
       <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo) + (gg ? ' + GGCC' : '')], ['Mes actual', etiquetaMes(ultimo)]]} />} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
@@ -116,15 +126,33 @@ type Vista = 'historicas' | 'actuales'
 const VISTAS: [Vista, string][] = [['historicas', 'Tarifas históricas'], ['actuales', 'Detalle de tarifas actuales']]
 
 // Selector de vista tipo interruptor: el fondo blanco se desliza bajo la opción elegida.
-function Pastilla({ valor, onChange }: { valor: Vista; onChange: (v: Vista) => void }) {
+function Pastilla({ valor, onChange, animar }: { valor: Vista; onChange: (v: Vista) => void; animar: boolean }) {
+  const a = valor === 'actuales'
   return (
-    <div className="relative inline-grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:text-xs" role="tablist">
-      <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 transition-transform duration-300 ease-out ${valor === 'actuales' ? 'translate-x-full' : ''}`} />
+    <div className="relative grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:w-full max-sm:text-xs sm:inline-grid" role="tablist">
+      <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 ${a ? 'translate-x-full' : ''} ${animar ? (a ? 'pastilla-der' : 'pastilla-izq') : ''}`} />
       {VISTAS.map(([v, nombre]) => (
-        <button key={v} role="tab" aria-selected={valor === v} onClick={() => onChange(v)}
-          className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2.5 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}>{nombre}</button>
+        <button key={v} role="tab" aria-selected={valor === v} onClick={() => valor !== v && onChange(v)}
+          className={`relative z-10 rounded-full px-4 py-1.5 whitespace-nowrap transition-colors max-sm:px-2 ${valor === v ? 'text-oscuro' : 'text-gris hover:text-oscuro'}`}>{nombre}</button>
       ))}
     </div>
+  )
+}
+
+// Teléfono: botón con ícono que despliega los filtros en un panel a todo el ancho. Desde sm, los filtros van en línea.
+function FiltrosMovil({ activo, children }: { activo: boolean; children: ReactNode }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <>
+      <button onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-label="Filtros"
+        className={`relative grid size-9 place-items-center rounded-lg bg-white ring-1 transition-colors sm:hidden ${abierto ? 'text-acento ring-acento' : 'text-oscuro ring-slate-200'}`}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+          <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" />
+        </svg>
+        {activo && <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-acento ring-2 ring-white" />}
+      </button>
+      <div className={`${abierto ? 'aparecer grid' : 'hidden'} basis-full grid-cols-2 items-end gap-3 rounded-xl bg-slate-50 p-3 sm:contents`}>{children}</div>
+    </>
   )
 }
 

@@ -38,6 +38,16 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
   to { opacity: 1; transform: none; }
 }
 
+/* Cambio de vista (Tarifas): el contenido entra desde el lado hacia el que se movió la pastilla. */
+.entrar-der { animation: entrar-der 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.entrar-izq { animation: entrar-izq 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes entrar-der { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+@keyframes entrar-izq { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+.pastilla-der { animation: pastilla-der 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.pastilla-izq { animation: pastilla-izq 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pastilla-der { from { transform: none; } to { transform: translateX(100%); } }
+@keyframes pastilla-izq { from { transform: translateX(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .entrar-der, .entrar-izq, .pastilla-der, .pastilla-izq { animation: none; } }
 
 /* ── Pantalla de inicio: intro y rotación de fotos ─────────────────────────────── */
 /* Curva "editorial" de los sitios premiados: arranca lento, acelera y frena suave. */

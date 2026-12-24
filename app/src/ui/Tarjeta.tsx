@@ -29,7 +29,7 @@ export function Datos({ pares }: { pares: [string, ReactNode][] }) {
   return (
     <dl className="mt-2 flex flex-wrap divide-x divide-slate-200 leading-tight">
       {pares.map(([e, v]) => (
-        <div key={e} className="px-3 first:pl-0"><dt className="text-[10px] font-medium text-gris">{e}</dt><dd className="text-xs font-semibold text-oscuro tabular-nums">{v}</dd></div>
+        <div key={e} className="px-3 first:pl-0 max-sm:px-2"><dt className="text-[10px] font-medium text-gris">{e}</dt><dd className="text-xs font-semibold text-oscuro tabular-nums">{v}</dd></div>
       ))}
     </dl>
   )
