@@ -12,9 +12,12 @@ import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
 import { FotoActual } from './FotoActual'
+import { urlDrive } from '../drive'
 import { conGGCC, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
+// Carpeta de Drive "Bases históricas de arriendo" (solo lectura para el equipo; se pueden descargar).
+const CARPETA_BASES = '1GIs5VtPwUoRqgvk4AcZfdmprtnmsBW_1'
 const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
 
 // Deptos: UF/m² con 3 decimales (0,432); estacionamientos y bodegas: UF/mes con 2.
@@ -103,6 +106,10 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       {pastilla}
       {hayGGCC && botonGGCC('max-sm:hidden')}
       {botonSpot('max-sm:hidden')}
+      <a href={urlDrive(CARPETA_BASES)} target="_blank" rel="noreferrer" title="Carpeta de Drive con las bases históricas de todos los edificios"
+        className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-gris ring-1 ring-slate-200 transition-colors hover:bg-slate-50 hover:text-oscuro max-sm:text-xs sm:ml-auto">
+        Bases históricas ↗
+      </a>
     </div>
   )
   if (hoja.cargando) return entrar(<EsqueletoHistoricas encabezado={pastilla} />)
