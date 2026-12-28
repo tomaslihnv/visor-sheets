@@ -7,7 +7,7 @@ import { numero } from '../datos/numeros'
 import { fechaAPI, valorUF, valoresUF } from '../datos/uf'
 import { clave } from '../datos/fechas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { EsqueletoTabla } from '../ui/Esqueleto'
+import { Bloque } from '../ui/Esqueleto'
 import { SelectorDias } from '../ui/SelectorMes'
 import { Desplegable } from '../ui/graficos'
 import { BotonExcel } from '../ui/BotonExcel'
@@ -75,11 +75,15 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   )
 
   return (
-    <Tarjeta titulo="Renovaciones" subtitulo="Residentes cuyo contrato vence en el rango elegido" controles={controles}>
-      {venc.cargando ? <EsqueletoTabla filas={8} columnas={5} /> : 'error' in venc ? <Mensaje>No se pudo leer la hoja Vencimientos: {venc.error}</Mensaje> : (
+    <Tarjeta titulo="Renovaciones" subtitulo="Residentes cuyo contrato vence en el rango elegido" controles={controles} cargando={venc.cargando || con.cargando}>
+      {'error' in venc ? <Mensaje>No se pudo leer la hoja Vencimientos: {venc.error}</Mensaje> : (
         <>
           <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-            {proximos.map((p) => {
+            {venc.cargando ? Array.from({ length: 6 }, (_, k) => (
+              <div key={k} className="rounded-xl border-l-4 border-slate-200 px-3 py-2 ring-1 ring-slate-200">
+                <Bloque className="h-3 w-16" /><Bloque className="mt-1.5 h-5 w-20" />
+              </div>
+            )) : proximos.map((p) => {
               const c = COLOR_MES[Math.min(p.k, 3)], activo = rango.desde === p.desde && rango.hasta === p.hasta
               return (
                 <button key={p.desde} onClick={() => setRango({ desde: p.desde, hasta: p.hasta })} aria-pressed={activo}
@@ -91,7 +95,8 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
               )
             })}
           </div>
-          {!todas.length ? <Mensaje>Nadie vence en este rango.</Mensaje> : (
+          {/* Cuadros y detalle esperan sus hojas (contratos para el estado, EA para m² y tipología, UF para los valores en UF). */}
+          {venc.cargando || con.cargando || ea.cargando || hojaUF.cargando ? <EsqueletoDetalle /> : !todas.length ? <Mensaje>Nadie vence en este rango.</Mensaje> : (
             <>
             {/* Cuadros de todos los meses juntos arriba, para compararlos; si no caben, se deslizan de lado. */}
             <div className="mb-6 flex snap-x gap-4 overflow-x-auto pb-2">
@@ -130,6 +135,26 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
         </>
       )}
     </Tarjeta>
+  )
+}
+
+// Mientras cargan: un cuadro resumen del mes y, debajo, el título y las filas del detalle, como quedarán.
+function EsqueletoDetalle() {
+  return (
+    <div role="status" aria-label="Cargando renovaciones">
+      <div className="mb-6 w-80 max-w-full">
+        <Bloque className="mb-2 h-4 w-28" />
+        <div className="space-y-2.5 rounded-xl p-3 ring-1 ring-slate-200">
+          {Array.from({ length: 7 }, (_, i) => <div key={i} className="flex justify-between gap-4"><Bloque className="h-3 w-32" /><Bloque className="h-3 w-24" /></div>)}
+        </div>
+      </div>
+      <div className="mb-3 flex items-baseline gap-2 border-b border-slate-200 pb-2"><Bloque className="h-4 w-32" /><Bloque className="h-3 w-14" /></div>
+      <div className="divide-y divide-slate-100">
+        {Array.from({ length: 8 }, (_, r) => (
+          <div key={r} className="flex gap-4 py-2.5" style={{ opacity: 1 - r * 0.07 }}>{Array.from({ length: 10 }, (_, i) => <Bloque key={i} className="h-3 flex-1" />)}</div>
+        ))}
+      </div>
+    </div>
   )
 }
 

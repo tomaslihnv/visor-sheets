@@ -5,7 +5,7 @@ import { BotonExcel } from '../ui/BotonExcel'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { EsqueletoTabla } from '../ui/Esqueleto'
+import { Bloque } from '../ui/Esqueleto'
 import { Desplegable } from '../ui/graficos'
 import { SelectorRangoMeses, type Atajo } from '../ui/SelectorMes'
 import { clave, sumarMeses, type ClaveMes } from '../datos/fechas'
@@ -68,8 +68,37 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
   const fija = 'sticky z-10 bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_0_#e2e8f0]'
   const th = 'px-2 py-1.5 font-semibold whitespace-nowrap'
   const grupo = 'border-l border-slate-200 bg-slate-50 px-2 py-1.5 text-center font-bold text-oscuro'
+  // Mientras se lee la hoja: la misma tabla (encabezados de dos filas, meses y total) con bloques en vez de cifras.
+  const B = (w = 'w-14', alinear = 'ml-auto') => <Bloque className={`h-3 ${w} ${alinear}`} />
+  const esqueleto = (
+    <div className="overflow-hidden" role="status" aria-label="Cargando morosidad">
+      <table className="w-full text-[13px]">
+        <thead className="text-[11px] text-gris shadow-[inset_0_-1px_0_0_#e2e8f0]">
+          <tr>
+            <th /><th colSpan={4} />
+            {[0, 1].map((g) => <th key={g} colSpan={PARTES.length} className={grupo}><Bloque className="mx-auto h-3 w-12" /></th>)}
+            <th colSpan={PARTES.length + 2} className={`${grupo} bg-slate-100`}>Total</th>
+          </tr>
+          <tr className="uppercase">
+            {['Unidad', 'Titular', 'Folio', 'Término estimado', 'Término real'].map((h, i) => <th key={h} className={`${th} text-left ${i ? '' : 'pl-0'}`}>{h}</th>)}
+            {[0, 1, 2].map((g) => <Fragment key={g}>{PARTES.map(([nombre], i) => <th key={nombre} className={`${th} text-right ${i === 0 ? 'border-l border-slate-200' : ''}`}>{nombre}</th>)}</Fragment>)}
+            {EXTRA.map((nombre) => <th key={nombre} className={`${th} text-right`}>{nombre}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {Array.from({ length: 10 }, (_, r) => (
+            <tr key={r} style={{ opacity: 1 - r * 0.06 }}>
+              <td className="py-2 pr-2">{B('w-8', '')}</td><td className="px-2 py-2">{B('w-24', '')}</td><td className="px-2 py-2">{B('w-14', '')}</td>
+              <td className="px-2 py-2">{B('w-16', '')}</td><td className="px-2 py-2">{B('w-16', '')}</td>
+              {Array.from({ length: PARTES.length * 3 + 2 }, (_, i) => <td key={i} className={`px-2 py-2 ${i % PARTES.length === 0 && i < PARTES.length * 3 ? 'border-l border-slate-200' : ''}`}>{B()}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
   return (
-    <Tarjeta titulo="Morosidad" controles={<>
+    <Tarjeta titulo="Morosidad" cargando={hoja.cargando} controles={<>
       <SelectorRangoMeses etiqueta="Vencimiento" desde={rango.desde} hasta={rango.hasta} min={min} max={max} atajos={atajos}
         onChange={(desde, hasta) => setElegido({ desde, hasta })} />
       <Desplegable etiqueta="Mostrar" todos="Todos" valor={mostrar} opciones={['Vigentes', 'Incobrables']} onChange={setMostrar} />
@@ -80,7 +109,7 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
           `Morosidad ${edificio.corto} ${rango.desde} a ${rango.hasta}${mostrar ? ` (${mostrar})` : ''}${pagados ? ' (con pagados)' : ''}.xlsx`)
       }} />
     </>}>
-      {hoja.cargando ? <EsqueletoTabla filas={8} columnas={6} /> : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
+      {hoja.cargando ? esqueleto : 'error' in hoja ? <Mensaje>No se pudo leer la morosidad: {hoja.error}</Mensaje>
         : !m.clientes.length ? <Mensaje>{mostrar === 'Incobrables' ? 'No hay deuda incobrable en este período.' : 'Nadie tiene deuda en este período.'}</Mensaje> : (
           <div className="max-h-[calc(100vh-11rem)] overflow-auto">
             <table className="w-full text-[13px] tabular-nums">
@@ -111,8 +140,8 @@ export function Morosidad({ edificio }: { edificio: Edificio }) {
                       {c.incobrable && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-700">Incobrable</span>}
                     </td>
                     <td className="px-2 py-1.5 whitespace-nowrap text-gris">{c.folio}</td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-gris">{fecha(fin.get(c.folio)?.estimado ?? null)}</td>
-                    <td className="px-2 py-1.5 whitespace-nowrap text-gris">{fecha(fin.get(c.folio)?.real ?? null)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-gris">{con.cargando ? <Bloque className="h-3 w-16" /> : fecha(fin.get(c.folio)?.estimado ?? null)}</td>
+                    <td className="px-2 py-1.5 whitespace-nowrap text-gris">{con.cargando ? <Bloque className="h-3 w-16" /> : fecha(fin.get(c.folio)?.real ?? null)}</td>
                     {c.meses.map((d, i) => <Celdas key={i} d={d} />)}
                     <Celdas d={c.total} fuerte meses={mesesAdeudados(c.meses)} />
                   </tr>
