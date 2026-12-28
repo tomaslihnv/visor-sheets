@@ -17,6 +17,9 @@ export interface Registro {
   vacTipologia: number | null
   vacTotal: number | null
   ggcc: number | null // gasto común en la misma unidad que la renta; null si la base aún no trae la columna
+  // Hito: ese mes la renta ya refleja un contrato nuevo, una renovación o un cambio de unidades (base del precio spot).
+  // null si la base aún no trae la columna.
+  hito: boolean | null
 }
 
 // La base se lee con getValues(): los números llegan con punto decimal ("0.4321"). numero() espera formato chileno
@@ -39,6 +42,7 @@ export function registros(filas: Fila[]): Registro[] {
       inferido: cifra(f.inferido) === 1,
       vacTipologia: cifra(f.vacancia_tipologia), vacTotal: cifra(f.vacancia_total),
       ggcc: renta === null ? null : cifra(f.ggcc),
+      hito: f.hito === undefined || f.hito.trim() === '' ? null : cifra(f.hito) === 1,
     }]
   })
 }
@@ -76,10 +80,11 @@ export function variaciones(regs: Registro[]): Map<string, number> {
 
 export interface PuntoMes {
   mes: ClaveMes
-  nominal: number | null // promedio de las unidades arrendadas
+  sinDescuento: number | null // promedio de las unidades arrendadas
   efectiva: number | null
   vacancia: number | null // 0..1: unidades sin renta / unidades
   variacion: number | null // variación mensual ponderada de las unidades que tienen variación ese mes
+  contratos?: number // sólo en la serie spot: contratos (hitos) del mes que entran al cálculo
 }
 
 // Serie mensual de un grupo de unidades (ya filtrado por tipo y tipología). La vacancia viene de la base:
@@ -94,7 +99,7 @@ export function serieMensual(regs: Registro[], vacancia: 'tipologia' | 'total' =
     const conVar = arrendadas.filter((r) => vars.has(`${r.unidad}|${mes}`))
     return {
       mes,
-      nominal: ponderado(arrendadas.map((r) => [r.renta!, peso(r)])),
+      sinDescuento: ponderado(arrendadas.map((r) => [r.renta!, peso(r)])),
       efectiva: ponderado(arrendadas.map((r) => [r.efectiva!, peso(r)])),
       vacancia: rs.map((r) => (vacancia === 'total' ? r.vacTotal : r.vacTipologia)).find((v) => v !== null)
         ?? (rs.length ? (rs.length - arrendadas.length) / rs.length : null),
@@ -104,22 +109,26 @@ export function serieMensual(regs: Registro[], vacancia: 'tipologia' | 'total' =
 }
 
 export interface Indicadores {
-  nominal: number | null; efectiva: number | null
-  descuento: number | null // 1 − efectivo / nominal
-  acumulada: number | null // nominal actual / nominal al inicio del período − 1
+  mes: ClaveMes | null // mes del valor "actual" (en spot, el último con contratos)
+  contratos: number | null // sólo en spot
+  sinDescuento: number | null; efectiva: number | null
+  descuento: number | null // 1 − efectivo / sinDescuento
+  acumulada: number | null // sinDescuento actual / sinDescuento al inicio del período − 1
   vacancia: number | null
 }
 
 // KPI de un grupo: "actual" es el último mes de la serie hasta `hasta`; la variación acumulada se mide desde `desde`.
-export function indicadores(serie: PuntoMes[], desde: ClaveMes, hasta: ClaveMes): Indicadores {
+// En spot, "actual" es el último mes con contratos y la variación compara el primer y el último spot con contratos.
+export function indicadores(serie: PuntoMes[], desde: ClaveMes, hasta: ClaveMes, spot = false): Indicadores {
   const hastaHoy = serie.filter((p) => p.mes <= hasta)
-  const actual = hastaHoy.at(-1)
-  const inicio = hastaHoy.find((p) => p.mes >= desde && p.nominal !== null)
-  const nominal = actual?.nominal ?? null, efectiva = actual?.efectiva ?? null
+  const actual = spot ? hastaHoy.filter((p) => p.sinDescuento !== null).at(-1) : hastaHoy.at(-1)
+  const inicio = hastaHoy.find((p) => p.mes >= desde && p.sinDescuento !== null)
+  const sinDescuento = actual?.sinDescuento ?? null, efectiva = actual?.efectiva ?? null
   return {
-    nominal, efectiva,
-    descuento: nominal && efectiva !== null ? 1 - efectiva / nominal : null,
-    acumulada: nominal && inicio?.nominal ? nominal / inicio.nominal - 1 : null,
+    mes: actual?.mes ?? null, contratos: actual?.contratos ?? null,
+    sinDescuento, efectiva,
+    descuento: sinDescuento && efectiva !== null ? 1 - efectiva / sinDescuento : null,
+    acumulada: sinDescuento && inicio?.sinDescuento ? sinDescuento / inicio.sinDescuento - 1 : null,
     vacancia: actual?.vacancia ?? null,
   }
 }
@@ -151,4 +160,58 @@ export function porUnidad(regs: Registro[], mes: ClaveMes): FilaUnidad[] {
       efectiva: hoy?.efectiva ?? null,
     }
   })
+}
+
+// ── Precio spot ──────────────────────────────────────────────────────────────────
+// Tarifa de los contratos que se cerraron en el mes (filas con hito y renta), no del stock arrendado: en deptos
+// ponderada por m² útil; en estacionamientos y bodegas, promedio simple. Mes sin contratos: sin valor (null).
+// Con GGCC, basta pasar los registros por conGGCC antes: suma el ggcc de las mismas filas.
+export interface PuntoSpot { sinDescuento: number | null; efectiva: number | null; contratos: number }
+
+export function spotMensual(regs: Registro[]): Map<ClaveMes, PuntoSpot> {
+  const out = new Map<ClaveMes, PuntoSpot>()
+  for (const r of regs) if (!out.has(r.mes)) out.set(r.mes, { sinDescuento: null, efectiva: null, contratos: 0 })
+  const porMes = new Map<ClaveMes, Registro[]>()
+  for (const r of regs) if (r.hito && r.renta !== null && peso(r) > 0) porMes.set(r.mes, [...(porMes.get(r.mes) ?? []), r])
+  for (const [mes, rs] of porMes) out.set(mes, {
+    sinDescuento: ponderado(rs.map((r) => [r.renta!, peso(r)])),
+    efectiva: ponderado(rs.map((r) => [r.efectiva ?? r.renta!, peso(r)])),
+    contratos: rs.length,
+  })
+  return out
+}
+
+// Serie para el gráfico y las tarjetas con el selector spot: precio = spot del mes (vacancia y variación, del stock).
+export function serieSpot(regs: Registro[], vacancia: 'tipologia' | 'total' = 'total'): PuntoMes[] {
+  const spot = spotMensual(regs)
+  return serieMensual(regs, vacancia).map((p) => {
+    const s = spot.get(p.mes)!
+    return { ...p, sinDescuento: s.sinDescuento, efectiva: s.efectiva, contratos: s.contratos }
+  })
+}
+
+export interface FilaHito {
+  unidad: string; tipologia: string; m2: number | null; mes: ClaveMes
+  sinDescuento: number; efectiva: number | null; inferido: boolean
+  anterior: number | null // última renta de la unidad antes del contrato
+  variacion: number | null
+}
+
+// Contratos (hitos) del período [desde, hasta], uno por fila, con su variación contra la renta anterior de la unidad.
+export function hitosPorUnidad(regs: Registro[], desde: ClaveMes, hasta: ClaveMes): FilaHito[] {
+  const porUnidad = new Map<string, Registro[]>()
+  for (const r of regs) porUnidad.set(r.unidad, [...(porUnidad.get(r.unidad) ?? []), r])
+  const out: FilaHito[] = []
+  for (const rs of porUnidad.values()) {
+    let ultima: number | null = null
+    for (const r of [...rs].sort((a, b) => a.mes.localeCompare(b.mes))) {
+      if (r.renta === null) continue
+      if (r.hito && r.mes >= desde && r.mes <= hasta) out.push({
+        unidad: r.unidad, tipologia: r.tipologia, m2: r.m2, mes: r.mes, sinDescuento: r.renta, efectiva: r.efectiva, inferido: r.inferido,
+        anterior: ultima, variacion: ultima ? r.renta / ultima - 1 : null,
+      })
+      ultima = r.renta
+    }
+  }
+  return out
 }
