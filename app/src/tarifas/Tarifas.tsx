@@ -2,7 +2,7 @@
 // estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
 import { useMemo, useState, type ReactNode } from 'react'
-import { CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
@@ -12,7 +12,7 @@ import { Desplegable, ejeX, ejeY, leyendaArriba } from '../ui/graficos'
 import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
 import { FotoActual } from './FotoActual'
-import { conGGCC, indicadores, porUnidad, registros, serieMensual, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
+import { conGGCC, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
 const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
@@ -34,6 +34,12 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [sumarGGCC, setSumarGGCC] = useState(false)
   const gg = sumarGGCC && hayGGCC
   const regs = useMemo(() => (gg ? conGGCC(leidos) : leidos), [leidos, gg])
+  // "Precio spot": tarjetas, gráfico de precio, tabla y Excel pasan a los contratos cerrados cada mes (filas con hito).
+  // Sin la columna hito en la base, el selector queda deshabilitado.
+  const hayHitos = useMemo(() => leidos.some((r) => r.hito !== null), [leidos])
+  const [precioSpot, setPrecioSpot] = useState(false)
+  const sp = precioSpot && hayHitos
+  const serieDe = sp ? serieSpot : serieMensual
   const tipos = TIPOS.filter(([t]) => regs.some((r) => r.tipo === t))
   const [tipoElegido, setTipo] = useState<Tipo>('dep')
   const tipo = tipos.some(([t]) => t === tipoElegido) ? tipoElegido : tipos[0]?.[0] ?? 'dep'
@@ -55,22 +61,27 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const [desdeElegido, setDesde] = useState<ClaveMes | null>(null)
   const desde = [desdeElegido ?? sumarMeses(ultimo, -12), primero].sort()[1]
 
-  const serie = useMemo(() => serieMensual(grupo, filtro ? 'tipologia' : 'total'), [grupo, filtro])
+  const serie = useMemo(() => serieDe(grupo, filtro ? 'tipologia' : 'total'), [grupo, filtro, serieDe])
   const visible = serie.filter((p) => p.mes >= desde && p.mes <= ultimo)
   const kpis = useMemo(() => [['', delTipo] as const, ...tipologias.map((t) => [t, delTipo.filter((r) => r.tipologia === t)] as const)]
-    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieMensual(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo) })), [delTipo, tipologias, desde, ultimo])
+    .map(([nombre, rs]) => ({ nombre, k: indicadores(serieDe(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo, sp) })), [delTipo, tipologias, desde, ultimo, serieDe, sp])
   const filas = useMemo(() => porUnidad(grupo, ultimo), [grupo, ultimo])
+  const hitos = useMemo(() => (sp ? hitosPorUnidad(grupo, desde, ultimo) : []), [sp, grupo, desde, ultimo])
 
-  const botonGGCC = (clase: string) => (
-    <button aria-pressed={sumarGGCC} onClick={() => setSumarGGCC(!sumarGGCC)}
-      className={`rounded-full bg-white px-4 py-1.5 text-sm font-semibold transition-colors max-sm:text-xs ${clase} ${sumarGGCC ? 'text-acento ring-2 ring-acento' : 'text-gris ring-1 ring-slate-200 hover:bg-slate-50 hover:text-oscuro'}`}>
-      Incluir GGCC
+  // Interruptores Incluir GGCC y Precio spot: mismo estilo (realce de la tipología elegida).
+  const interruptor = (etiqueta: string, activo: boolean, cambiar: (v: boolean) => void, clase: string, aviso?: string) => (
+    <button aria-pressed={activo} onClick={() => cambiar(!activo)} disabled={!!aviso} title={aviso}
+      className={`rounded-full bg-white px-4 py-1.5 text-sm font-semibold transition-colors max-sm:text-xs disabled:cursor-not-allowed disabled:opacity-50 ${clase} ${activo ? 'text-acento ring-2 ring-acento' : 'text-gris ring-1 ring-slate-200 enabled:hover:bg-slate-50 enabled:hover:text-oscuro'}`}>
+      {etiqueta}
     </button>
   )
+  const botonGGCC = (clase: string) => interruptor('Incluir GGCC', sumarGGCC, setSumarGGCC, clase)
+  const botonSpot = (clase: string) => interruptor('Precio spot', sp, setPrecioSpot, clase, hayHitos ? undefined : 'La base histórica aún no tiene hitos')
   // En el teléfono los filtros van plegados tras un botón (con un punto si alguno no está en su valor por defecto).
   const controles = (
-    <FiltrosMovil activo={gg || !!filtro || tipo !== 'dep' || desdeElegido !== null}>
-      {hayGGCC && botonGGCC('col-span-2 py-2 sm:hidden')}
+    <FiltrosMovil activo={gg || sp || !!filtro || tipo !== 'dep' || desdeElegido !== null}>
+      {hayGGCC && botonGGCC(`py-2 sm:hidden ${hayGGCC ? '' : 'col-span-2'}`)}
+      {botonSpot(`py-2 sm:hidden ${hayGGCC ? '' : 'col-span-2'}`)}
       {tipos.length > 1 && <div className="col-span-2 sm:contents [&_button]:flex-1 sm:[&_button]:flex-none">
         <Segmentado etiqueta="Unidades" valor={TIPOS.find(([t]) => t === tipo)![1]} opciones={tipos.map(([, n]) => n)}
           onChange={(n) => setTipo(TIPOS.find(([, x]) => x === n)![0])} /></div>}
@@ -86,39 +97,41 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const pastilla = <Pastilla valor={vista} onChange={cambiarVista} />
   const entrar = (hijo: ReactNode) => <div key={vista} className={animar ? 'aparecer' : ''}>{hijo}</div>
   if (vista === 'actuales') return entrar(<FotoActual edificio={edificio} inicio={inicioRenta} cargandoInicio={hoja.cargando} encabezado={pastilla} />)
-  // Incluir GGCC: junto a la pastilla (en el teléfono, dentro de los filtros), con el realce de la tipología elegida.
-  const encabezado = !hayGGCC ? pastilla : (
+  // Incluir GGCC y Precio spot: junto a la pastilla (en el teléfono, dentro de los filtros).
+  const encabezado = (
     <div className="flex flex-wrap items-center gap-3">
       {pastilla}
-      {botonGGCC('max-sm:hidden')}
+      {hayGGCC && botonGGCC('max-sm:hidden')}
+      {botonSpot('max-sm:hidden')}
     </div>
   )
   if (hoja.cargando) return entrar(<EsqueletoHistoricas encabezado={pastilla} />)
   if ('error' in hoja) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>)
   if (!regs.length) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>)
 
-  const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '')
+  const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '') + (sp ? ' · spot' : '')
   return entrar(
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo) + (gg ? ' + GGCC' : '')], ['Mes actual', etiquetaMes(ultimo)]]} />} controles={controles}>
+      <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo) + (gg ? ' + GGCC' : '')], ['Precio', sp ? 'Spot (contratos del mes)' : 'Unidades arrendadas'], ['Mes actual', etiquetaMes(ultimo)]]} />} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
-            <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} elegida={nombre === filtro}
+            <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} spot={sp} elegida={nombre === filtro}
               onClick={tipo === 'dep' ? () => setTipologia(nombre) : undefined} />
           ))}
         </div>
       </Tarjeta>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
-          {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
+        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${sp ? (tipo === 'dep' ? 'spot sin descuento vs efectivo' : 'spot promedio') : tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
+          {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} spot={sp} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
         <Tarjeta exportable titulo={`Vacancia y variación · ${titulo}`}>
           {visible.length ? <GraficoVacancia datos={visible} tipo={tipo} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
       </div>
 
-      <TablaUnidades filas={filas} tipo={tipo} mes={ultimo} edificio={edificio} titulo={titulo} />
+      {sp ? <TablaHitos filas={hitos} tipo={tipo} desde={desde} hasta={ultimo} edificio={edificio} titulo={titulo} />
+        : <TablaUnidades filas={filas} tipo={tipo} mes={ultimo} edificio={edificio} titulo={titulo} />}
     </div>
   )
 }
@@ -165,7 +178,7 @@ function EsqueletoHistoricas({ encabezado }: { encabezado: ReactNode }) {
   const control = <Bloque className="h-9 w-36 rounded-lg max-sm:hidden" />
   return (
     <div className="space-y-6" role="status" aria-label="Cargando tarifas">
-      <Tarjeta titulo="Tarifas" encabezado={<div className="flex flex-wrap items-center gap-3">{encabezado}<Bloque className="h-8 w-28 rounded-full max-sm:hidden" /></div>} subtitulo={<Datos pares={[dato('Unidad'), dato('Mes actual')]} />}
+      <Tarjeta titulo="Tarifas" encabezado={<div className="flex flex-wrap items-center gap-3">{encabezado}<Bloque className="h-8 w-28 rounded-full max-sm:hidden" /><Bloque className="h-8 w-28 rounded-full max-sm:hidden" /></div>} subtitulo={<Datos pares={[dato('Unidad'), dato('Mes actual')]} />}
         controles={<>{control}{control}{control}<Bloque className="size-9 rounded-lg sm:hidden" /></>}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {Array.from({ length: 4 }, (_, i) => (
@@ -197,7 +210,7 @@ function ordenTipologia(a: string, b: string) {
   return n(a) - n(b) || a.localeCompare(b)
 }
 
-function TarjetaKpi({ nombre, k, tipo, elegida, onClick }: { nombre: string; k: Indicadores; tipo: Tipo; elegida: boolean; onClick?: () => void }) {
+function TarjetaKpi({ nombre, k, tipo, spot, elegida, onClick }: { nombre: string; k: Indicadores; tipo: Tipo; spot: boolean; elegida: boolean; onClick?: () => void }) {
   const fila = (etiqueta: string, valor: string, clase = 'text-oscuro') => (
     <div className="flex items-baseline justify-between gap-2"><span className="text-gris">{etiqueta}</span><span className={`font-semibold tabular-nums ${clase}`}>{valor}</span></div>
   )
@@ -205,12 +218,12 @@ function TarjetaKpi({ nombre, k, tipo, elegida, onClick }: { nombre: string; k: 
     <button onClick={onClick} disabled={!onClick}
       className={`rounded-xl bg-white px-3 py-2.5 sm:px-3.5 text-left ring-1 transition-colors ${elegida ? 'ring-2 ring-acento' : 'ring-slate-200'} ${onClick ? 'hover:bg-slate-50' : 'cursor-default'}`}>
       <p className="text-xs font-semibold text-oscuro">{nombre}</p>
-      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.nominal, tipo)} <span className="text-xs font-medium text-gris max-sm:block">{unidadDe(tipo)}{tipo === 'dep' && ' sin descuento'}</span></p>
+      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.sinDescuento, tipo)} <span className={`text-xs font-medium text-gris max-sm:block ${spot ? 'block' : ''}`}>{unidadDe(tipo)}{spot && ' spot'}{tipo === 'dep' && ' sin descuento'}</span></p>
       <div className="mt-2 space-y-0.5 text-[11px]">
-        {tipo === 'dep' && fila('Efectiva', uf(k.efectiva, tipo))}
+        {tipo === 'dep' && fila(spot ? 'Spot efectivo' : 'Efectiva', uf(k.efectiva, tipo))}
         {tipo === 'dep' && fila('Descuento implícito', pct(k.descuento))}
         {fila('Var. acumulada', pct(k.acumulada, true), colorVar(k.acumulada))}
-        {fila('Vacancia', pct(k.vacancia))}
+        {spot ? fila('Contratos', k.mes ? `${k.contratos ?? 0} · ${etiquetaMes(k.mes)}` : '—') : fila('Vacancia', pct(k.vacancia))}
       </div>
     </button>
   )
@@ -218,21 +231,28 @@ function TarjetaKpi({ nombre, k, tipo, elegida, onClick }: { nombre: string; k: 
 
 type Punto = ReturnType<typeof serieMensual>[number]
 
-function GraficoPrecio({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; color: string }) {
-  const filas = datos.map((p) => ({ etiqueta: etiquetaMes(p.mes), nominal: p.nominal, efectiva: p.efectiva }))
+// Con spot: las líneas son el spot del mes (meses sin contratos quedan unidos por la línea) y barras suaves con los
+// contratos de cada mes en el eje derecho, para ver cuándo un spot sale de pocos contratos.
+function GraficoPrecio({ datos, tipo, spot, color }: { datos: Punto[]; tipo: Tipo; spot: boolean; color: string }) {
+  const filas = datos.map((p) => ({ etiqueta: etiquetaMes(p.mes), sinDescuento: p.sinDescuento, efectiva: p.efectiva, contratos: p.contratos ?? null }))
   const formato = (v: number) => uf(v, tipo)
+  const dep = tipo === 'dep'
   return (
     <div className="h-80 aparecer">
       <ResponsiveContainer>
-        <LineChart data={filas} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+        <ComposedChart data={filas} margin={{ top: 8, right: spot ? 0 : 12, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} stroke="#eef0f2" />
           <XAxis dataKey="etiqueta" {...ejeX} interval="preserveStartEnd" />
-          <YAxis {...ejeY(unidadDe(tipo))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
-          <Tooltip formatter={(v) => formato(Number(v))} />
+          <YAxis yAxisId="uf" {...ejeY(unidadDe(tipo))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
+          {spot && <YAxis yAxisId="n" orientation="right" {...ejeY('')} allowDecimals={false} width={32} domain={[0, (max: number) => Math.max(4, max * 3)]} />}
+          <Tooltip formatter={(v, nombre) => (nombre === 'Contratos' ? String(v) : formato(Number(v)))} />
           <Legend {...leyendaArriba} />
-          <Line dataKey="nominal" name={tipo === 'dep' ? 'Sin descuento' : 'Promedio'} stroke={color} strokeWidth={2.5} dot={false} type="monotone" connectNulls />
-          {tipo === 'dep' && <Line dataKey="efectiva" name="Efectiva" stroke={EFECTIVO} strokeWidth={2.5} dot={false} type="monotone" connectNulls />}
-        </LineChart>
+          {spot && <Bar yAxisId="n" dataKey="contratos" name="Contratos" fill="#e2e7ec" maxBarSize={18} radius={[3, 3, 0, 0]} />}
+          <Line yAxisId="uf" dataKey="sinDescuento" name={spot ? (dep ? 'Spot sin descuento' : 'Spot promedio') : dep ? 'Sin descuento' : 'Promedio'}
+            stroke={color} strokeWidth={2.5} dot={spot ? { r: 2, fill: color } : false} type="monotone" connectNulls />
+          {dep && <Line yAxisId="uf" dataKey="efectiva" name={spot ? 'Spot efectivo' : 'Efectiva'} stroke={EFECTIVO} strokeWidth={2.5}
+            dot={spot ? { r: 2, fill: EFECTIVO } : false} type="monotone" connectNulls />}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )
@@ -262,6 +282,67 @@ function GraficoVacancia({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; c
         </ComposedChart>
       </ResponsiveContainer>
     </div>
+  )
+}
+
+// Con spot: un renglón por contrato (hito) del período, con su mes, renta sin descuento, efectiva y la variación
+// contra la renta anterior de la unidad.
+type ColumnaHito = { k: string; nombre: string; valor: (f: FilaHito) => number | string | null; ver: (f: FilaHito) => string; cursiva?: (f: FilaHito) => boolean; clase?: (f: FilaHito) => string; solo?: Tipo }
+
+function TablaHitos({ filas, tipo, desde, hasta, edificio, titulo }: { filas: FilaHito[]; tipo: Tipo; desde: ClaveMes; hasta: ClaveMes; edificio: Edificio; titulo: string }) {
+  const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: 'mes', asc: false })
+  const columnas = ([
+    { k: 'unidad', nombre: 'Unidad', valor: (f) => (/^\d+$/.test(f.unidad) ? Number(f.unidad) : f.unidad), ver: (f) => f.unidad },
+    { k: 'tipologia', nombre: 'Tipología', valor: (f) => f.tipologia, ver: (f) => f.tipologia || '—', solo: 'dep' },
+    { k: 'm2', nombre: 'm² útil', valor: (f) => f.m2, ver: (f) => (f.m2 === null ? '—' : f.m2.toLocaleString('es-CL', { maximumFractionDigits: 1 })), solo: 'dep' },
+    { k: 'mes', nombre: 'Mes del contrato', valor: (f) => f.mes, ver: (f) => etiquetaMes(f.mes) },
+    { k: 'sinDescuento', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} (${unidadDe(tipo)})`, valor: (f) => f.sinDescuento, ver: (f) => uf(f.sinDescuento, tipo), cursiva: (f) => f.inferido },
+    { k: 'efectiva', nombre: `Efectivo (${unidadDe(tipo)})`, valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo), cursiva: (f) => f.inferido, solo: 'dep' },
+    { k: 'anterior', nombre: 'Renta anterior', valor: (f) => f.anterior, ver: (f) => uf(f.anterior, tipo) },
+    { k: 'variacion', nombre: 'Variación', valor: (f) => f.variacion, ver: (f) => pct(f.variacion, true), clase: (f) => colorVar(f.variacion) },
+  ] as ColumnaHito[]).filter((c) => !c.solo || c.solo === tipo)
+  const col = columnas.find((c) => c.k === orden.k) ?? columnas[0]
+  const ordenadas = [...filas].sort((a, b) => {
+    const x = col.valor(a), y = col.valor(b)
+    if (x === null || x === '') return 1
+    if (y === null || y === '') return -1
+    const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })
+    return orden.asc ? r : -r
+  })
+  const ordenar = (k: string) => setOrden((o) => ({ k, asc: o.k === k ? !o.asc : true }))
+  return (
+    <Tarjeta titulo={`Contratos del período · ${titulo}`} subtitulo={<Datos pares={[['Desde', etiquetaMes(desde)], ['Hasta', etiquetaMes(hasta)], ['Contratos', filas.length], ['Inferido (antes de PopEstate)', <i className="font-normal">0,000</i>]]} />}
+      controles={<BotonExcel deshabilitado={!filas.length} bajar={async () => {
+        const { descargarHitos } = await import('./excel')
+        await descargarHitos(ordenadas, { edificio: edificio.nombre, tipo, titulo }, `Tarifas spot ${edificio.corto} ${titulo} ${desde} a ${hasta}.xlsx`)
+      }} />}>
+      {!filas.length ? <Mensaje>Sin contratos en este período.</Mensaje> : (
+        <div className="max-h-[calc(100vh-11rem)] overflow-auto">
+          <table className="w-full text-[13px] tabular-nums">
+            <thead className="sticky top-0 z-10 bg-white text-[11px] text-gris uppercase shadow-[inset_0_-1px_0_0_#e2e8f0]">
+              <tr>
+                {columnas.map((c, i) => (
+                  <th key={c.k} className={`px-2 py-1.5 font-semibold whitespace-nowrap ${i === 0 ? 'pl-0 text-left' : i < 2 && tipo === 'dep' ? 'text-left' : 'text-right'}`}>
+                    <button onClick={() => ordenar(c.k)} className="inline-flex items-center gap-1 uppercase hover:text-oscuro">
+                      {c.nombre}<span className={orden.k === c.k ? 'text-acento' : 'invisible'}>{orden.asc ? '▲' : '▼'}</span>
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {ordenadas.map((f) => (
+                <tr key={`${f.unidad}|${f.mes}`} className="hover:bg-slate-50">
+                  {columnas.map((c, i) => (
+                    <td key={c.k} className={`px-2 py-1.5 whitespace-nowrap ${i === 0 ? 'pl-0 font-semibold' : i < 2 && tipo === 'dep' ? 'text-gris' : 'text-right'} ${c.cursiva?.(f) ? 'italic' : ''} ${c.clase?.(f) ?? ''}`}>{c.ver(f)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Tarjeta>
   )
 }
 
