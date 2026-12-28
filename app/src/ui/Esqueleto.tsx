@@ -9,11 +9,19 @@ export const Bloque = ({ className = '', style }: { className?: string; style?: 
 // Alturas fijas (no aleatorias): el esqueleto no cambia entre renders.
 const ALTURAS = [38, 52, 45, 63, 58, 71, 66, 49, 74, 81, 69, 86, 78, 90]
 
-export function EsqueletoGrafico({ tipo = 'barras', alto = 'h-80' }: { tipo?: 'barras' | 'lineas' | 'dona'; alto?: string }) {
+export function EsqueletoGrafico({ tipo = 'barras', alto = 'h-80' }: { tipo?: 'barras' | 'barrasH' | 'lineas' | 'dona'; alto?: string }) {
   return (
     <div className={`${alto} flex flex-col`} role="status" aria-label="Cargando gráfico">
       <div className="mb-3 flex gap-4"><Bloque className="h-3 w-24" /><Bloque className="h-3 w-20" /><Bloque className="h-3 w-28" /></div>
-      {tipo === 'dona' ? (
+      {tipo === 'barrasH' ? (
+        // Barras horizontales: etiqueta a la izquierda y barra de largo decreciente, como un ranking.
+        <div className="grid flex-1 grid-cols-[5.5rem_1fr] content-around">
+          {[86, 62, 30, 22, 14, 8].map((w, i) => [
+            <Bloque key={`e${i}`} className="mr-3 h-3 self-center" />,
+            <div key={`b${i}`} className="border-l-2 border-slate-200 py-2"><Bloque className="h-7 rounded-l-none" style={{ width: `${w}%` }} /></div>,
+          ])}
+        </div>
+      ) : tipo === 'dona' ? (
         <div className="grid flex-1 place-items-center">
           <div className="esqueleto aspect-square h-4/5 rounded-full [mask:radial-gradient(circle,transparent_52%,#000_53%)]" />
         </div>

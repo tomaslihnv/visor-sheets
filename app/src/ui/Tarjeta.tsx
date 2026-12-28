@@ -2,8 +2,9 @@ import { useRef, type ReactNode } from 'react'
 import { BotonExportar } from './ExportarGrafico'
 
 // `exportable`: agrega el botón para bajar el gráfico (children) como PNG. `encabezado`: reemplaza al título visible
-// (p. ej. un selector de vista); `titulo` sigue nombrando el archivo exportado.
-export function Tarjeta({ titulo, subtitulo, controles, exportable, encabezado, children }: { titulo: string; subtitulo?: ReactNode; controles?: ReactNode; exportable?: boolean; encabezado?: ReactNode; children: ReactNode }) {
+// (p. ej. un selector de vista); `titulo` sigue nombrando el archivo exportado. `cargando`: los controles se ven como
+// bloques grises de su mismo tamaño (sus valores todavía no son los reales) y no se pueden usar.
+export function Tarjeta({ titulo, subtitulo, controles, exportable, encabezado, cargando, children }: { titulo: string; subtitulo?: ReactNode; controles?: ReactNode; exportable?: boolean; encabezado?: ReactNode; cargando?: boolean; children: ReactNode }) {
   const grafico = useRef<HTMLDivElement>(null)
   return (
     <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
@@ -14,7 +15,7 @@ export function Tarjeta({ titulo, subtitulo, controles, exportable, encabezado, 
         </div>
         {(controles || exportable) && (
           <div className="flex flex-wrap items-center gap-3 text-xs text-gris max-sm:contents">
-            {controles}
+            {cargando ? <div className="controles-cargando contents" aria-hidden>{controles}</div> : controles}
             {exportable && <span className="max-sm:order-first max-sm:self-start"><BotonExportar titulo={titulo} grafico={grafico}>{children}</BotonExportar></span>}
           </div>
         )}

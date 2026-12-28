@@ -31,6 +31,14 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
+/* Controles de una tarjeta que todavía carga: cada uno queda como un bloque con brillo, del mismo tamaño. */
+.controles-cargando > * { visibility: hidden; position: relative; pointer-events: none; }
+.controles-cargando > *::after {
+  content: ''; position: absolute; inset: 0; visibility: visible; border-radius: 0.5rem;
+  background: linear-gradient(90deg, #e9edf1 25%, #f5f7f9 40%, #e9edf1 60%); background-size: 300% 100%;
+  animation: brillo 1.4s ease-in-out infinite;
+}
+
 /* Lo que reemplaza a un esqueleto entra con un fundido corto, sin saltos. */
 .aparecer { animation: aparecer 0.35s ease-out; }
 @keyframes aparecer {

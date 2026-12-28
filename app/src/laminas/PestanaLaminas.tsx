@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { Edificio } from '../edificios'
+import { useHoja } from '../datos/hojas'
+import { Bloque } from '../ui/Esqueleto'
 import type { Laminas } from './exportar'
 import type { LaminaOcupacion } from './ocupacion/datos'
 import type { LaminaSalidas } from './salidas/datos'
@@ -18,6 +20,9 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
   const alStacking = useCallback((stacking: LaminaStacking | null) => setLaminas((l) => ({ ...l, stacking })), [])
   // La de ocupación trae su desglose (una lámina más, o varias si el histórico es largo).
   const cuantas = 2 * Number(!!laminas.ocupacion) + Number(!!laminas.salidas) + Number(!!laminas.stacking)
+  // Mientras las láminas leen sus hojas (ya en caché, no se piden dos veces), el conteo queda como esqueleto.
+  const hojas = [useHoja(edificio, 'evolucion'), useHoja(edificio, 'sal'), useHoja(edificio, 'estatus'), useHoja(edificio, 'est'), useHoja(edificio, 'bod')]
+  const cargando = hojas.some((h) => h.cargando)
 
   async function exportar() {
     setExportando(true)
@@ -36,9 +41,9 @@ export function PestanaLaminas({ edificio }: { edificio: Edificio }) {
           <h2 className="text-base font-bold">Presentación de {edificio.corto}</h2>
           <p className="text-sm text-gris">Revisa y ajusta cada lámina abajo; se descargan juntas, tal como se ven.</p>
         </div>
-        <button onClick={exportar} disabled={exportando || !cuantas}
-          className="rounded-lg bg-acento px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-acento-fuerte disabled:opacity-60">
-          {exportando ? 'Generando…' : `Descargar PowerPoint · ${cuantas} ${cuantas === 1 ? 'lámina' : 'láminas'}`}
+        <button onClick={exportar} disabled={exportando || cargando || !cuantas}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-acento px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-acento-fuerte disabled:opacity-60">
+          {exportando ? 'Generando…' : cargando ? <>Descargar PowerPoint · <Bloque className="h-3.5 w-16 opacity-40" /></> : `Descargar PowerPoint · ${cuantas} ${cuantas === 1 ? 'lámina' : 'láminas'}`}
         </button>
       </div>
       <section className="space-y-3">

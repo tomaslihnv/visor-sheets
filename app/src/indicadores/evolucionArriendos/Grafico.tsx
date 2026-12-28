@@ -3,7 +3,7 @@ import { Bar, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, Toolt
 import type { Edificio } from '../../edificios'
 import { useHoja } from '../../datos/hojas'
 import { Casilla, Mensaje, Tarjeta } from '../../ui/Tarjeta'
-import { EsqueletoGrafico } from '../../ui/Esqueleto'
+import { Bloque, EsqueletoGrafico } from '../../ui/Esqueleto'
 import { SelectorMes, SelectorRangoMeses, atajosDeRango } from '../../ui/SelectorMes'
 import { esMovil, ventanaMovil } from '../../ui/movil'
 import { mesActual, sumarMeses } from '../../datos/fechas'
@@ -50,7 +50,8 @@ export function EvolucionArriendos({ edificio }: { edificio: Edificio }) {
     }))
   }, [evolucion])
 
-  const controles = opciones && (
+  // Mientras carga: bloques del tamaño de los controles reales (período, corte y las dos casillas).
+  const controles = !opciones ? <><div className="h-[42px] w-44" /><div className="h-[42px] w-40" /><div className="h-4 w-20" /><div className="h-4 w-24" /></> : (
     <>
       <SelectorRangoMeses etiqueta="Período" desde={opciones.desde} hasta={opciones.hasta} min={meses[0]}
         atajos={atajosDeRango(opciones.corte, meses[0], meses.at(-1)!)} onChange={(desde, hasta) => setElegidas((o) => ({ ...o, desde, hasta }))} />
@@ -95,7 +96,13 @@ export function EvolucionArriendos({ edificio }: { edificio: Edificio }) {
     </div>
   )
 
-  return <Tarjeta exportable titulo={total ? `Evolución de arriendos · ${total} unidades` : 'Evolución de arriendos'} controles={controles}>{cuerpo}</Tarjeta>
+  const titulo = total ? `Evolución de arriendos · ${total} unidades` : 'Evolución de arriendos'
+  return (
+    <Tarjeta exportable cargando={hoja.cargando} titulo={titulo} controles={controles}
+      encabezado={hoja.cargando ? <h2 className="flex items-center gap-1.5 text-base font-bold">Evolución de arriendos · <Bloque className="h-4 w-24" /></h2> : undefined}>
+      {cuerpo}
+    </Tarjeta>
+  )
 }
 
 function Detalle({ active, payload }: TooltipProps<number, string>) {

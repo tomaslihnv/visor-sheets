@@ -6,7 +6,7 @@ import { useHoja } from '../datos/hojas'
 import { useUnidades } from '../datos/useUnidades'
 import { TINTA } from '../dominio/colores'
 import { Mensaje, Tarjeta } from '../ui/Tarjeta'
-import { EsqueletoTabla } from '../ui/Esqueleto'
+import { Bloque } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
 import { esMovil } from '../ui/movil'
@@ -42,7 +42,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   return (
     <div className="grid gap-6 xl:grid-cols-3">
       <Tarjeta exportable titulo="Composición del hogar">
-        <Cuerpo {...est} vacio={!hogar.length && 'Sin datos de composición en la columna Descripción.'}>
+        <Cuerpo {...est} forma="barrasH" vacio={!hogar.length && 'Sin datos de composición en la columna Descripción.'}>
           <BarChart data={hogar} layout="vertical" margin={{ top: 4, right: 64, bottom: 4, left: 8 }}>
             <XAxis type="number" {...ejeX} allowDecimals={false} label={{ value: '# Contratos', position: 'insideBottom', offset: -2, fontSize: 12 }} height={36} />
             <YAxis type="category" dataKey="nombre" {...ejeX} width={90} />
@@ -63,7 +63,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <Tarjeta exportable titulo="Caracterización">
-        {estatus.cargando || contratos.cargando ? <EsqueletoTabla filas={5} columnas={1} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
+        {estatus.cargando || contratos.cargando ? <EsqueletoSecciones /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <div className="divide-y divide-slate-100">
             <Seccion icono={PERSONAS} titulo="Personas por hogar">
               <PorTipologia filas={personas} cifra={(v) => coma(v)} />
@@ -122,7 +122,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <Tarjeta exportable titulo="Arriendos vs stock total" subtitulo={`Neto de pilotos · velocidad sobre ${stock.meses} meses de arriendo`}>
-        {estatus.cargando ? <EsqueletoTabla filas={6} columnas={5} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
+        {estatus.cargando ? <EsqueletoStock /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
@@ -167,6 +167,44 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
 }
 
 // Un bloque de la tarjeta: encabezado chico (ícono, título y nota a la derecha) y su contenido.
+// Esqueletos con la forma final: secciones con su título y cuatro datos; y la tabla de stock con sus encabezados.
+function EsqueletoSecciones() {
+  return (
+    <div className="divide-y divide-slate-100" role="status" aria-label="Cargando caracterización">
+      {[PERSONAS, BILLETE, AUTO].map((icono, i) => (
+        <section key={i} className="py-4 first:pt-0">
+          <header className="mb-3 flex items-center gap-2 text-gris"><span className="h-4 w-4 shrink-0 opacity-40">{icono}</span><Bloque className="h-3 w-28" /></header>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, j) => (
+              <div key={j} className="rounded-lg bg-slate-50 px-2.5 py-2 sm:px-3"><Bloque className="h-3 w-8" /><Bloque className="mt-1.5 h-6 w-12" /><Bloque className="mt-1.5 h-2.5 w-16" /></div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+function EsqueletoStock() {
+  return (
+    <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3" role="status" aria-label="Cargando stock">
+      <thead>
+        <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
+          <th className="py-2">Tipología</th><th className="text-right">Stock</th><th className="text-right">Firmas</th>
+          <th className="text-right">% Ocup. neta</th><th className="text-right">Vel. renta</th>
+        </tr>
+      </thead>
+      <tbody>
+        {Array.from({ length: 4 }, (_, r) => (
+          <tr key={r} className={r === 3 ? 'border-t-2 border-slate-300' : 'border-b border-slate-100'}>
+            <td className="py-2.5">{r === 3 ? <span className="font-bold">Total</span> : <Bloque className="h-3 w-14" />}</td>
+            {Array.from({ length: 4 }, (_, i) => <td key={i}><Bloque className="ml-auto h-3 w-10" /></td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: string; nota?: string; children: ReactNode }) {
   return (
     <section className="py-4 first:pt-0 last:pb-0">

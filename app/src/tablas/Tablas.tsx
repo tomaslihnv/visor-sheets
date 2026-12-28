@@ -109,6 +109,5 @@ export function TablaEstatus({ edificio }: { edificio: Edificio }) {
     calc('Días Remanentes', (x) => (x.categoria === 'contrato' && x.diasRemanentes !== null ? x.diasRemanentes : '—')),
   ]
 
-  return <Tabla columnas={[...originales, ...calculadas]} filas={estatus.datos}
-    aviso={!conUF && <span className="text-acento">Consultando la UF: las columnas que dependen de ella se completan al llegar.</span>} />
+  return <Tabla columnas={[...originales, ...calculadas]} filas={estatus.datos} />
 }
