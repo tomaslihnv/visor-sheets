@@ -21,7 +21,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
   const ea = useHoja(edificio, 'estatus')
   const hojaUF = useHoja(edificio, 'uf')
   const atajos = useMemo(() => atajosDias(), [])
-  const [rango, setRango] = useState({ desde: atajos[0].desde, hasta: atajos[0].hasta })
+  const [rango, setRango] = useState({ desde: atajos[2].desde, hasta: atajos[2].hasta }) // por defecto: este mes y los dos siguientes
   const [tipologia, setTipologia] = useState('')
   const [filtro, setFiltro] = useState<EstadoRenovacion | null>(null)
 
