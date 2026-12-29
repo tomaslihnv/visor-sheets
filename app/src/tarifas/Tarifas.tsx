@@ -2,7 +2,7 @@
 // estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, CartesianGrid, ComposedChart, DefaultTooltipContent, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
 import { etiquetaMes, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
@@ -15,12 +15,12 @@ import { FotoActual } from './FotoActual'
 import { urlDrive } from '../drive'
 import { fechaAPI, ultimoDiaDelMes, valoresUF } from '../datos/uf'
 import { enMoneda, monto, useCLP } from '../ui/Moneda'
-import { conGGCC, enPesos, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
+import { conGGCC, enPesos, hitosPorUnidad, indicadores, mercadoEnPesos, mercadoPorMes, porUnidad, registros, serieMensual, serieMercado, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type PuntoMercado, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
 // Carpeta de Drive "Bases históricas de arriendo" (solo lectura para el equipo; se pueden descargar).
 const CARPETA_BASES = '1GIs5VtPwUoRqgvk4AcZfdmprtnmsBW_1'
-const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
+const EFECTIVO = '#2d3334', VACANCIA = '#8a949c', MERCADO = '#d97706'
 
 // Deptos: UF/m² con 3 decimales (0,432); estacionamientos y bodegas: UF/mes con 2. En CLP, pesos enteros.
 const unidadDe = (tipo: Tipo, clp: boolean) => enMoneda(tipo === 'dep' ? 'UF/m²' : 'UF/mes', clp)
@@ -76,6 +76,12 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
     .map(([nombre, rs]) => ({ nombre, k: indicadores(serieDe(rs as Registro[], nombre ? 'tipologia' : 'total'), desde, ultimo, sp) })), [delTipo, tipologias, desde, ultimo, serieDe, sp])
   const filas = useMemo(() => porUnidad(grupo, ultimo), [grupo, ultimo])
   const hitos = useMemo(() => (sp ? hitosPorUnidad(grupo, desde, ultimo) : []), [sp, grupo, desde, ultimo])
+  // Línea de mercado (solo deptos): si la hoja falla, carga o viene vacía, el gráfico queda sin ella. Con GGCC no se
+  // dibuja (el mercado es sin GGCC); en CLP, por la UF de cada mes, igual que la serie.
+  const hojaMercado = useHoja(edificio, 'mercado')
+  const mercadoUF = useMemo(() => (tipo === 'dep' && 'datos' in hojaMercado ? serieMercado(hojaMercado.datos, edificio.id, filtro) : []),
+    [hojaMercado, edificio.id, tipo, filtro])
+  const mercado = useMemo(() => (clp && ufMes ? mercadoEnPesos(mercadoUF, ufMes) : mercadoUF), [mercadoUF, clp, ufMes])
 
   // Interruptores Incluir GGCC y Precio spot: mismo estilo (realce de la tipología elegida).
   const interruptor = (etiqueta: string, activo: boolean, cambiar: (v: boolean) => void, clase: string, aviso?: string) => (
@@ -137,7 +143,9 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Tarjeta exportable titulo={`${unidadDe(tipo, clp)} ${sp ? (tipo === 'dep' ? 'spot sin descuento vs efectivo' : 'spot promedio') : tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
-          {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} spot={sp} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
+          {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} spot={sp} color={edificio.color.linea}
+            mercado={gg ? undefined : { nombre: `Mercado ${edificio.comunaMercado}`, puntos: mercado }}
+            aviso={gg && mercadoUF.length ? 'Mercado no disponible con GGCC' : undefined} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
         <Tarjeta exportable titulo={`Vacancia y variación · ${titulo}`}>
           {visible.length ? <GraficoVacancia datos={visible} tipo={tipo} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
@@ -272,28 +280,45 @@ type Punto = ReturnType<typeof serieMensual>[number]
 
 // Con spot: las líneas son el spot del mes (meses sin contratos quedan unidos por la línea) y barras suaves con los
 // contratos de cada mes en el eje derecho, para ver cuándo un spot sale de pocos contratos.
-function GraficoPrecio({ datos, tipo, spot, color }: { datos: Punto[]; tipo: Tipo; spot: boolean; color: string }) {
-  const filas = datos.map((p) => ({ etiqueta: etiquetaMes(p.mes), sinDescuento: p.sinDescuento, efectiva: p.efectiva, contratos: p.contratos ?? null }))
+// Mercado: línea continua en los meses con lectura (con punto, para que se vea aunque sea un solo mes) y punteada en
+// los estimados, unidas en el último mes real. Una sola entrada en la leyenda; el tooltip no repite el mes de unión.
+function GraficoPrecio({ datos, tipo, spot, color, mercado, aviso }: { datos: Punto[]; tipo: Tipo; spot: boolean; color: string; mercado?: { nombre: string; puntos: PuntoMercado[] }; aviso?: string }) {
+  const m = mercado ? mercadoPorMes(datos.map((p) => p.mes), mercado.puntos) : []
+  const filas = datos.map((p, i) => ({ etiqueta: etiquetaMes(p.mes), sinDescuento: p.sinDescuento, efectiva: p.efectiva, contratos: p.contratos ?? null,
+    mercado: m[i]?.real ?? null, mercadoEst: m[i]?.estimado ?? null, union: m[i]?.union ?? false }))
   const clp = useCLP()
   const formato = (v: number) => uf(v, tipo, clp)
   const dep = tipo === 'dep'
+  const hayReal = m.some((x) => x.real !== null), hayMercado = hayReal || m.some((x) => x.estimado !== null)
+  const ultimoReal = mercado?.puntos.filter((p) => !p.estimado).at(-1)
+  const nota = hayMercado && ['Mercado: precios publicados sin GGCC',
+    ultimoReal?.fechaDato && `último dato ${etiquetaMes(ultimoReal.fechaDato).split('-')[0]} ${ultimoReal.fechaDato.slice(0, 4)}`,
+    ultimoReal?.nEdificios && `${ultimoReal.nEdificios} edificios`].filter(Boolean).join(' · ')
   return (
-    <div className="h-80 aparecer">
+    <div className="aparecer">
+    <div className="h-80">
       <ResponsiveContainer>
         <ComposedChart data={filas} margin={{ top: 8, right: spot ? 0 : 12, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} stroke="#eef0f2" />
           <XAxis dataKey="etiqueta" {...ejeX} interval="preserveStartEnd" />
           <YAxis yAxisId="uf" {...ejeY(unidadDe(tipo, clp))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
           {spot && <YAxis yAxisId="n" orientation="right" {...ejeY('')} allowDecimals={false} width={32} domain={[0, (max: number) => Math.max(4, max * 3)]} />}
-          <Tooltip formatter={(v, nombre) => (nombre === 'Contratos' ? String(v) : formato(Number(v)))} />
+          <Tooltip formatter={(v, nombre, e) => (nombre === 'Contratos' ? String(v) : formato(Number(v)) + (e.dataKey === 'mercadoEst' ? ' (estimado)' : ''))}
+            content={(p) => <DefaultTooltipContent {...p} payload={p.payload?.filter((e) => !(e.dataKey === 'mercadoEst' && e.payload?.union))} />} />
           <Legend {...leyendaArriba} />
           {spot && <Bar yAxisId="n" dataKey="contratos" name="Contratos" fill="#e2e7ec" maxBarSize={18} radius={[3, 3, 0, 0]} />}
           <Line yAxisId="uf" dataKey="sinDescuento" name={spot ? (dep ? 'Spot sin descuento' : 'Spot promedio') : dep ? 'Sin descuento' : 'Promedio'}
             stroke={color} strokeWidth={2.5} dot={spot ? { r: 2, fill: color } : false} type="monotone" connectNulls />
           {dep && <Line yAxisId="uf" dataKey="efectiva" name={spot ? 'Spot efectivo' : 'Efectiva'} stroke={EFECTIVO} strokeWidth={2.5}
             dot={spot ? { r: 2, fill: EFECTIVO } : false} type="monotone" connectNulls />}
+          {hayMercado && <Line yAxisId="uf" dataKey="mercado" name={mercado!.nombre} stroke={MERCADO} strokeWidth={2} dot={{ r: 3, fill: MERCADO, strokeWidth: 0 }}
+            type="linear" connectNulls={false} legendType={hayReal ? 'line' : 'none'} />}
+          {hayMercado && <Line yAxisId="uf" dataKey="mercadoEst" name={mercado!.nombre} stroke={MERCADO} strokeWidth={2} strokeDasharray="5 4" dot={false}
+            type="linear" connectNulls={false} legendType={hayReal ? 'none' : 'line'} />}
         </ComposedChart>
       </ResponsiveContainer>
+    </div>
+    {(nota || aviso) && <p className="mt-1 text-xs text-gris">{nota || aviso}</p>}
     </div>
   )
 }
