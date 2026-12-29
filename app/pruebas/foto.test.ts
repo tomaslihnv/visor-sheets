@@ -51,14 +51,15 @@ describe('foto actual', () => {
 })
 
 describe('cierres netos', () => {
-  it('usa la foto del mes si existe y, si no, la base histórica sin los pilotos de hoy', () => {
-    const reg = (mes: string, unidad: string, renta: number | null) => ({ tipo: 'dep' as const, unidad, tipologia: 'S', m2: 30, mes, renta, efectiva: renta, inferido: false, vacTipologia: null, vacTotal: null, ggcc: null, hito: null })
-    const regs = ['a', 'b', 'c', 'd', 'e'].flatMap((u, i) => [reg('2026-10', u, i < 3 ? 10 : null), reg('2026-11', u, 10)])
-    const fotos = [{ Mes: '2026-11', Total: '5', Pilotos: '1', Contratos: '3', Otro: '0' }]
-    const c = cierresNetos(fotos, regs, ['a'], new Date(2026, 11, 15))
+  it('arriendos acumulados reales de Evolución / (deptos. − pilotos)', () => {
+    const evol = [
+      { Fecha: '31/10/2026', 'Arriendos acumulados reales (un.)': '143' },
+      { Fecha: '30/11/2026', 'Arriendos acumulados reales (un.)': '149' },
+    ]
+    const c = cierresNetos(evol, 163, 2, new Date(2026, 11, 15))
     expect(c).toHaveLength(12)
-    expect(c[11]).toEqual({ mes: '2026-11', neta: 0.75, estimado: false }) // foto: 3 / (5 − 1)
-    expect(c[10]).toEqual({ mes: '2026-10', neta: 0.5, estimado: true }) // base: 2 con renta sin el piloto 'a' / (5 − 1)
-    expect(c[0]).toEqual({ mes: '2025-12', neta: null, estimado: true })
+    expect(c[11]).toEqual({ mes: '2026-11', neta: 149 / 161 })
+    expect(c[10]).toEqual({ mes: '2026-10', neta: 143 / 161 })
+    expect(c[0]).toEqual({ mes: '2025-12', neta: null })
   })
 })
