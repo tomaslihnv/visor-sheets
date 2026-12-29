@@ -109,16 +109,18 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
               ))}
             </div>
             {/* Debajo, las unidades de cada mes. */}
-            <div className="space-y-8">
+            <div className="space-y-4">
               {resumen.meses.map((m) => {
                 const delMes = filas.filter((r) => clave(r.fecha.getFullYear(), r.fecha.getMonth()) === m.mes)
                 const total = m.filas[m.filas.length - 1].total
                 return (
-                  <section key={m.mes}>
-                    <h3 className="mb-3 flex items-baseline gap-2 border-b border-slate-200 pb-2">
+                  // Cerrado por defecto: se abre al hacer clic en el mes.
+                  <details key={m.mes} className="group">
+                    <summary className="flex cursor-pointer list-none items-baseline gap-2 border-b border-slate-200 pb-2 group-open:mb-3 [&::-webkit-details-marker]:hidden">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="self-center text-gris transition-transform group-open:rotate-90" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
                       <span className="text-base font-bold capitalize text-oscuro">{m.etiqueta}</span>
                       <span className="text-xs text-gris">{total} {total === 1 ? 'vence' : 'vencen'}{filtro ? ` · ${delMes.length} ${ESTADOS[filtro].nombre.toLowerCase()}` : ''}</span>
-                    </h3>
+                    </summary>
                     <div>
                       {!delMes.length ? <p className="py-4 text-sm text-gris">Ninguno con este estado en el mes.</p> : (
                         <>
@@ -127,7 +129,7 @@ export function Renovaciones({ edificio }: { edificio: Edificio }) {
                         </>
                       )}
                     </div>
-                  </section>
+                  </details>
                 )
               })}
             </div>
