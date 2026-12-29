@@ -62,7 +62,7 @@ export function ocupacionResidentes(contratos: Fila[]): Barra[] {
     if (o) cats.push(categoriaOcupacion(o))
     if (estatus && clave(f[estatus] ?? '') === 'ESTUDIANTE') cats.push('Estudiantes')
   }
-  return conPct(contar(cats))
+  return conPct(contar(cats.filter((c) => c !== 'Otros'))) // el 100% excluye 'Otros'
 }
 
 // ── Indicadores ──
