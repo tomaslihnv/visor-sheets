@@ -257,7 +257,7 @@ function TarjetaKpi({ nombre, k, tipo, spot, elegida, onClick }: { nombre: strin
     <button onClick={onClick} disabled={!onClick}
       className={`rounded-xl bg-white px-3 py-2.5 sm:px-3.5 text-left ring-1 transition-colors ${elegida ? 'ring-2 ring-acento' : 'ring-slate-200'} ${onClick ? 'hover:bg-slate-50' : 'cursor-default'}`}>
       <p className="text-xs font-semibold text-oscuro">{nombre}</p>
-      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.sinDescuento, tipo, clp)} <span className={`text-xs font-medium text-gris max-sm:block ${spot || clp ? 'block' : ''}`}>{unidadDe(tipo, clp)}{spot && ' spot'}{tipo === 'dep' && ' sin descuento'}</span></p>
+      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.sinDescuento, tipo, clp)} <span className="block text-xs font-medium text-gris">{unidadDe(tipo, clp)}{spot && ' spot'}{tipo === 'dep' && ' sin descuento'}</span></p>
       <div className="mt-2 space-y-0.5 text-[11px]">
         {tipo === 'dep' && fila(spot ? 'Spot efectivo' : 'Efectiva', uf(k.efectiva, tipo, clp))}
         {tipo === 'dep' && fila('Descuento implícito', pct(k.descuento))}
