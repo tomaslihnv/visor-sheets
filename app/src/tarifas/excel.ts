@@ -8,9 +8,9 @@ import { etiquetaMes, etiquetaMesLarga, sumarMeses, type ClaveMes } from '../dat
 const BANDA = '#2E3338', ETIQUETA = '#40494A', DETALLE = '#5C696B'
 const ALTO = 15
 
-export async function descargarTarifas(filas: FilaUnidad[], { edificio, tipo, mes, titulo }: { edificio: string; tipo: Tipo; mes: ClaveMes; titulo: string }, nombreArchivo: string) {
+export async function descargarTarifas(filas: FilaUnidad[], { edificio, tipo, mes, titulo, clp = false }: { edificio: string; tipo: Tipo; mes: ClaveMes; titulo: string; clp?: boolean }, nombreArchivo: string) {
   const { default: escribir } = await import('write-excel-file/browser')
-  const dep = tipo === 'dep', unidad = dep ? 'UF/m²' : 'UF/mes', formato = dep ? '#,##0.000' : '#,##0.00'
+  const dep = tipo === 'dep', unidad = (dep ? 'UF/m²' : 'UF/mes').replace('UF', clp ? 'CLP' : 'UF'), formato = clp ? '#,##0' : dep ? '#,##0.000' : '#,##0.00'
   const encabezados = ['Unidad', ...(dep ? ['Tipología', 'm² útil'] : []),
     `${dep ? 'Sin descuento' : 'Renta'} ${etiquetaMesLarga(mes)} (${unidad})`, `${dep ? 'Sin descuento' : 'Renta'} ${etiquetaMesLarga(sumarMeses(mes, -12))} (${unidad})`, 'Variación (%)', ...(dep ? [`Efectiva ${etiquetaMesLarga(mes)} (${unidad})`] : [])]
   const ancho = encabezados.length + 1 // con la columna A de margen
@@ -46,9 +46,9 @@ export async function descargarTarifas(filas: FilaUnidad[], { edificio, tipo, me
 }
 
 // Excel del precio spot: un renglón por contrato (hito) del período, con la variación contra la renta anterior (fórmula).
-export async function descargarHitos(filas: FilaHito[], { edificio, tipo, titulo }: { edificio: string; tipo: Tipo; titulo: string }, nombreArchivo: string) {
+export async function descargarHitos(filas: FilaHito[], { edificio, tipo, titulo, clp = false }: { edificio: string; tipo: Tipo; titulo: string; clp?: boolean }, nombreArchivo: string) {
   const { default: escribir } = await import('write-excel-file/browser')
-  const dep = tipo === 'dep', unidad = dep ? 'UF/m²' : 'UF/mes', formato = dep ? '#,##0.000' : '#,##0.00'
+  const dep = tipo === 'dep', unidad = (dep ? 'UF/m²' : 'UF/mes').replace('UF', clp ? 'CLP' : 'UF'), formato = clp ? '#,##0' : dep ? '#,##0.000' : '#,##0.00'
   const encabezados = ['Unidad', ...(dep ? ['Tipología', 'm² útil'] : []), 'Mes del contrato',
     `${dep ? 'Sin descuento' : 'Renta'} (${unidad})`, ...(dep ? [`Efectivo (${unidad})`] : []), `Renta anterior (${unidad})`, 'Variación (%)']
   const ancho = encabezados.length + 1

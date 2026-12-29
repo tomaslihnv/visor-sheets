@@ -1,7 +1,7 @@
 // Tarifas: seguimiento de precios desde la Base histórica de arriendo (pestaña _serie). Deptos en UF/m² útil,
 // estacionamientos y bodegas en UF/mes. KPI por tipología, UF/m² sin descuento vs efectiva, vacancia y variación mensual,
 // y la tabla por unidad (renta actual vs hace 12 meses).
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
@@ -13,16 +13,18 @@ import { SelectorMes, Segmentado } from '../ui/SelectorMes'
 import { BotonExcel } from '../ui/BotonExcel'
 import { FotoActual } from './FotoActual'
 import { urlDrive } from '../drive'
-import { conGGCC, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
+import { fechaAPI, ultimoDiaDelMes, valoresUF } from '../datos/uf'
+import { enMoneda, monto, useCLP } from '../ui/Moneda'
+import { conGGCC, enPesos, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, type FilaHito, type FilaUnidad, type Indicadores, type Registro, type Tipo } from './datos'
 
 const TIPOS: [Tipo, string][] = [['dep', 'Deptos'], ['est', 'Estac.'], ['bod', 'Bodegas']]
 // Carpeta de Drive "Bases históricas de arriendo" (solo lectura para el equipo; se pueden descargar).
 const CARPETA_BASES = '1GIs5VtPwUoRqgvk4AcZfdmprtnmsBW_1'
 const EFECTIVO = '#2d3334', VACANCIA = '#8a949c'
 
-// Deptos: UF/m² con 3 decimales (0,432); estacionamientos y bodegas: UF/mes con 2.
-const unidadDe = (tipo: Tipo) => (tipo === 'dep' ? 'UF/m²' : 'UF/mes')
-const uf = (v: number | null, tipo: Tipo) => (v === null ? '—' : v.toLocaleString('es-CL', { minimumFractionDigits: tipo === 'dep' ? 3 : 2, maximumFractionDigits: tipo === 'dep' ? 3 : 2 }))
+// Deptos: UF/m² con 3 decimales (0,432); estacionamientos y bodegas: UF/mes con 2. En CLP, pesos enteros.
+const unidadDe = (tipo: Tipo, clp: boolean) => enMoneda(tipo === 'dep' ? 'UF/m²' : 'UF/mes', clp)
+const uf = (v: number | null, tipo: Tipo, clp: boolean) => monto(v, tipo === 'dep' ? 3 : 2, clp)
 const pct = (v: number | null, signo = false) =>
   v === null ? '—' : `${signo && v > 0 ? '+' : ''}${(v * 100).toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 const colorVar = (v: number | null) => (v === null || Math.abs(v) < 0.0005 ? 'text-gris' : v > 0 ? 'text-emerald-700' : 'text-red-700')
@@ -36,7 +38,11 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
   const hayGGCC = useMemo(() => leidos.some((r) => r.ggcc !== null), [leidos])
   const [sumarGGCC, setSumarGGCC] = useState(false)
   const gg = sumarGGCC && hayGGCC
-  const regs = useMemo(() => (gg ? conGGCC(leidos) : leidos), [leidos, gg])
+  // En CLP, cada mes de la base (en UF) se multiplica por la UF de ese mes; mientras llega, esqueleto.
+  const clp = useCLP()
+  const ufMes = useUFMensual(leidos, clp)
+  const enMonedaVisor = useMemo(() => (clp && ufMes ? enPesos(leidos, ufMes) : leidos), [leidos, clp, ufMes])
+  const regs = useMemo(() => (gg ? conGGCC(enMonedaVisor) : enMonedaVisor), [enMonedaVisor, gg])
   // "Precio spot": tarjetas, gráfico de precio, tabla y Excel pasan a los contratos cerrados cada mes (filas con hito).
   // Sin la columna hito en la base, el selector queda deshabilitado.
   const hayHitos = useMemo(() => leidos.some((r) => r.hito !== null), [leidos])
@@ -112,14 +118,15 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       </a>
     </div>
   )
-  if (hoja.cargando) return entrar(<EsqueletoHistoricas encabezado={pastilla} />)
+  if (hoja.cargando || (clp && !ufMes)) return entrar(<EsqueletoHistoricas encabezado={pastilla} />)
+  if (clp && !ufMes!.size) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo consultar la UF para pasar a pesos.</Mensaje></Tarjeta>)
   if ('error' in hoja) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>No se pudo leer la base histórica: {hoja.error}</Mensaje></Tarjeta>)
   if (!regs.length) return entrar(<Tarjeta titulo="Tarifas" encabezado={pastilla}><Mensaje>La base histórica no tiene datos.</Mensaje></Tarjeta>)
 
   const titulo = (filtro || { dep: 'Todas las tipologías', est: 'Estacionamientos', bod: 'Bodegas' }[tipo]) + (gg ? ' · con GGCC' : '') + (sp ? ' · spot' : '')
   return entrar(
     <div className="space-y-6">
-      <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo) + (gg ? ' + GGCC' : '')], ['Precio', sp ? 'Spot (contratos del mes)' : 'Unidades arrendadas'], ['Mes actual', etiquetaMes(ultimo)]]} />} controles={controles}>
+      <Tarjeta titulo="Tarifas" encabezado={encabezado} subtitulo={<Datos pares={[['Unidad', unidadDe(tipo, clp) + (gg ? ' + GGCC' : '')], ['Precio', sp ? 'Spot (contratos del mes)' : 'Unidades arrendadas'], ['Mes actual', etiquetaMes(ultimo)], ...(clp ? [['Conversión', 'UF de cada mes'] as [string, string]] : [])]} />} controles={controles}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
           {kpis.map(({ nombre, k }) => (
             <TarjetaKpi key={nombre || 'todas'} nombre={nombre || 'Todas'} k={k} tipo={tipo} spot={sp} elegida={nombre === filtro}
@@ -129,7 +136,7 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Tarjeta exportable titulo={`${unidadDe(tipo)} ${sp ? (tipo === 'dep' ? 'spot sin descuento vs efectivo' : 'spot promedio') : tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
+        <Tarjeta exportable titulo={`${unidadDe(tipo, clp)} ${sp ? (tipo === 'dep' ? 'spot sin descuento vs efectivo' : 'spot promedio') : tipo === 'dep' ? 'sin descuento vs efectiva' : 'promedio'} · ${titulo}`}>
           {visible.length ? <GraficoPrecio datos={visible} tipo={tipo} spot={sp} color={edificio.color.linea} /> : <Mensaje>Sin datos en este período.</Mensaje>}
         </Tarjeta>
         <Tarjeta exportable titulo={`Vacancia y variación · ${titulo}`}>
@@ -141,6 +148,30 @@ export function Tarifas({ edificio }: { edificio: Edificio }) {
         : <TablaUnidades filas={filas} tipo={tipo} mes={ultimo} edificio={edificio} titulo={titulo} />}
     </div>
   )
+}
+
+// UF del último día de cada mes de la base (o de hoy, en el mes en curso). Un mes sin UF toma la del mes anterior
+// (o la primera conocida). null mientras se consulta; mapa vacío si la consulta falló entera.
+function useUFMensual(regs: Registro[], activo: boolean): Map<ClaveMes, number> | null {
+  const meses = useMemo(() => [...new Set(regs.map((r) => r.mes))].sort(), [regs])
+  const [uf, setUF] = useState<Map<ClaveMes, number> | null>(null)
+  useEffect(() => {
+    if (!activo || !meses.length) return
+    let vigente = true
+    const hoy = new Date()
+    const fechas = meses.map((m) => { const [a, n] = m.split('-').map(Number); const d = ultimoDiaDelMes(n, a); return fechaAPI(d > hoy ? hoy : d) })
+    valoresUF(fechas).then((v) => {
+      if (!vigente) return
+      const out = new Map<ClaveMes, number>()
+      let previa: number | null = null
+      meses.forEach((m, i) => { previa = v[fechas[i]] ?? previa; if (previa) out.set(m, previa) })
+      const primera = meses.map((m) => out.get(m)).find(Boolean)
+      if (primera) for (const m of meses) if (!out.has(m)) out.set(m, primera)
+      setUF(out)
+    })
+    return () => { vigente = false }
+  }, [meses, activo])
+  return activo ? uf : null
 }
 
 type Vista = 'historicas' | 'actuales'
@@ -218,6 +249,7 @@ function ordenTipologia(a: string, b: string) {
 }
 
 function TarjetaKpi({ nombre, k, tipo, spot, elegida, onClick }: { nombre: string; k: Indicadores; tipo: Tipo; spot: boolean; elegida: boolean; onClick?: () => void }) {
+  const clp = useCLP()
   const fila = (etiqueta: string, valor: string, clase = 'text-oscuro') => (
     <div className="flex items-baseline justify-between gap-2"><span className="text-gris">{etiqueta}</span><span className={`font-semibold tabular-nums ${clase}`}>{valor}</span></div>
   )
@@ -225,9 +257,9 @@ function TarjetaKpi({ nombre, k, tipo, spot, elegida, onClick }: { nombre: strin
     <button onClick={onClick} disabled={!onClick}
       className={`rounded-xl bg-white px-3 py-2.5 sm:px-3.5 text-left ring-1 transition-colors ${elegida ? 'ring-2 ring-acento' : 'ring-slate-200'} ${onClick ? 'hover:bg-slate-50' : 'cursor-default'}`}>
       <p className="text-xs font-semibold text-oscuro">{nombre}</p>
-      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.sinDescuento, tipo)} <span className={`text-xs font-medium text-gris max-sm:block ${spot ? 'block' : ''}`}>{unidadDe(tipo)}{spot && ' spot'}{tipo === 'dep' && ' sin descuento'}</span></p>
+      <p className="text-xl leading-tight font-bold tabular-nums sm:text-2xl">{uf(k.sinDescuento, tipo, clp)} <span className={`text-xs font-medium text-gris max-sm:block ${spot || clp ? 'block' : ''}`}>{unidadDe(tipo, clp)}{spot && ' spot'}{tipo === 'dep' && ' sin descuento'}</span></p>
       <div className="mt-2 space-y-0.5 text-[11px]">
-        {tipo === 'dep' && fila(spot ? 'Spot efectivo' : 'Efectiva', uf(k.efectiva, tipo))}
+        {tipo === 'dep' && fila(spot ? 'Spot efectivo' : 'Efectiva', uf(k.efectiva, tipo, clp))}
         {tipo === 'dep' && fila('Descuento implícito', pct(k.descuento))}
         {fila('Var. acumulada', pct(k.acumulada, true), colorVar(k.acumulada))}
         {spot ? fila('Contratos', k.mes ? `${k.contratos ?? 0} · ${etiquetaMes(k.mes)}` : '—') : fila('Vacancia', pct(k.vacancia))}
@@ -242,7 +274,8 @@ type Punto = ReturnType<typeof serieMensual>[number]
 // contratos de cada mes en el eje derecho, para ver cuándo un spot sale de pocos contratos.
 function GraficoPrecio({ datos, tipo, spot, color }: { datos: Punto[]; tipo: Tipo; spot: boolean; color: string }) {
   const filas = datos.map((p) => ({ etiqueta: etiquetaMes(p.mes), sinDescuento: p.sinDescuento, efectiva: p.efectiva, contratos: p.contratos ?? null }))
-  const formato = (v: number) => uf(v, tipo)
+  const clp = useCLP()
+  const formato = (v: number) => uf(v, tipo, clp)
   const dep = tipo === 'dep'
   return (
     <div className="h-80 aparecer">
@@ -250,7 +283,7 @@ function GraficoPrecio({ datos, tipo, spot, color }: { datos: Punto[]; tipo: Tip
         <ComposedChart data={filas} margin={{ top: 8, right: spot ? 0 : 12, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} stroke="#eef0f2" />
           <XAxis dataKey="etiqueta" {...ejeX} interval="preserveStartEnd" />
-          <YAxis yAxisId="uf" {...ejeY(unidadDe(tipo))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
+          <YAxis yAxisId="uf" {...ejeY(unidadDe(tipo, clp))} allowDecimals domain={['auto', 'auto']} tickFormatter={formato} width={64} />
           {spot && <YAxis yAxisId="n" orientation="right" {...ejeY('')} allowDecimals={false} width={32} domain={[0, (max: number) => Math.max(4, max * 3)]} />}
           <Tooltip formatter={(v, nombre) => (nombre === 'Contratos' ? String(v) : formato(Number(v)))} />
           <Legend {...leyendaArriba} />
@@ -272,6 +305,7 @@ function GraficoVacancia({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; c
     vacancia: p.vacancia === null ? null : p.vacancia * 100,
     variacion: p.variacion === null ? null : p.variacion * 100,
   }))
+  const clp = useCLP()
   const num = (v: number, d = 1) => v.toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d })
   return (
     <div className="h-80 aparecer">
@@ -279,8 +313,8 @@ function GraficoVacancia({ datos, tipo, color }: { datos: Punto[]; tipo: Tipo; c
         <ComposedChart data={filas} margin={{ top: 8, right: 4, bottom: 4, left: 0 }}>
           <XAxis dataKey="etiqueta" {...ejeX} interval="preserveStartEnd" />
           <YAxis yAxisId="vac" {...ejeY('Vacancia')} domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} />
-          <YAxis yAxisId="var" orientation="right" {...ejeY(`Variación ${unidadDe(tipo)}`)} domain={[-3, 3]} ticks={[-3, -2, -1, 0, 1, 2, 3]} allowDataOverflow
-            tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}%`} label={{ ...ejeY('').label, value: `Variación ${unidadDe(tipo)}`, angle: 90, position: 'insideRight' }} />
+          <YAxis yAxisId="var" orientation="right" {...ejeY(`Variación ${unidadDe(tipo, clp)}`)} domain={[-3, 3]} ticks={[-3, -2, -1, 0, 1, 2, 3]} allowDataOverflow
+            tickFormatter={(v) => `${v > 0 ? '+' : ''}${v}%`} label={{ ...ejeY('').label, value: `Variación ${unidadDe(tipo, clp)}`, angle: 90, position: 'insideRight' }} />
           <ReferenceLine yAxisId="var" y={0} stroke="#cbd2d9" />
           <Tooltip formatter={(v, nombre) => (nombre === 'Vacancia' ? `${num(Number(v))}%` : `${Number(v) > 0 ? '+' : ''}${num(Number(v), 2)}%`)} />
           <Legend {...leyendaArriba} />
@@ -298,14 +332,15 @@ type ColumnaHito = { k: string; nombre: string; valor: (f: FilaHito) => number |
 
 function TablaHitos({ filas, tipo, desde, hasta, edificio, titulo }: { filas: FilaHito[]; tipo: Tipo; desde: ClaveMes; hasta: ClaveMes; edificio: Edificio; titulo: string }) {
   const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: 'mes', asc: false })
+  const clp = useCLP()
   const columnas = ([
     { k: 'unidad', nombre: 'Unidad', valor: (f) => (/^\d+$/.test(f.unidad) ? Number(f.unidad) : f.unidad), ver: (f) => f.unidad },
     { k: 'tipologia', nombre: 'Tipología', valor: (f) => f.tipologia, ver: (f) => f.tipologia || '—', solo: 'dep' },
     { k: 'm2', nombre: 'm² útil', valor: (f) => f.m2, ver: (f) => (f.m2 === null ? '—' : f.m2.toLocaleString('es-CL', { maximumFractionDigits: 1 })), solo: 'dep' },
     { k: 'mes', nombre: 'Mes del contrato', valor: (f) => f.mes, ver: (f) => etiquetaMes(f.mes) },
-    { k: 'sinDescuento', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} (${unidadDe(tipo)})`, valor: (f) => f.sinDescuento, ver: (f) => uf(f.sinDescuento, tipo), cursiva: (f) => f.inferido },
-    { k: 'efectiva', nombre: `Efectivo (${unidadDe(tipo)})`, valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo), cursiva: (f) => f.inferido, solo: 'dep' },
-    { k: 'anterior', nombre: 'Renta anterior', valor: (f) => f.anterior, ver: (f) => uf(f.anterior, tipo) },
+    { k: 'sinDescuento', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} (${unidadDe(tipo, clp)})`, valor: (f) => f.sinDescuento, ver: (f) => uf(f.sinDescuento, tipo, clp), cursiva: (f) => f.inferido },
+    { k: 'efectiva', nombre: `Efectivo (${unidadDe(tipo, clp)})`, valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo, clp), cursiva: (f) => f.inferido, solo: 'dep' },
+    { k: 'anterior', nombre: 'Renta anterior', valor: (f) => f.anterior, ver: (f) => uf(f.anterior, tipo, clp) },
     { k: 'variacion', nombre: 'Variación', valor: (f) => f.variacion, ver: (f) => pct(f.variacion, true), clase: (f) => colorVar(f.variacion) },
   ] as ColumnaHito[]).filter((c) => !c.solo || c.solo === tipo)
   const col = columnas.find((c) => c.k === orden.k) ?? columnas[0]
@@ -321,7 +356,7 @@ function TablaHitos({ filas, tipo, desde, hasta, edificio, titulo }: { filas: Fi
     <Tarjeta titulo={`Contratos del período · ${titulo}`} subtitulo={<Datos pares={[['Desde', etiquetaMes(desde)], ['Hasta', etiquetaMes(hasta)], ['Contratos', filas.length], ['Inferido (antes de PopEstate)', <i className="font-normal">0,000</i>]]} />}
       controles={<BotonExcel deshabilitado={!filas.length} bajar={async () => {
         const { descargarHitos } = await import('./excel')
-        await descargarHitos(ordenadas, { edificio: edificio.nombre, tipo, titulo }, `Tarifas spot ${edificio.corto} ${titulo} ${desde} a ${hasta}.xlsx`)
+        await descargarHitos(ordenadas, { edificio: edificio.nombre, tipo, titulo, clp }, `Tarifas spot ${edificio.corto} ${titulo} ${desde} a ${hasta}.xlsx`)
       }} />}>
       {!filas.length ? <Mensaje>Sin contratos en este período.</Mensaje> : (
         <div className="max-h-[calc(100vh-11rem)] overflow-auto">
@@ -357,14 +392,15 @@ type Columna = { k: string; nombre: string; valor: (f: FilaUnidad) => number | s
 
 function TablaUnidades({ filas, tipo, mes, edificio, titulo }: { filas: FilaUnidad[]; tipo: Tipo; mes: ClaveMes; edificio: Edificio; titulo: string }) {
   const [orden, setOrden] = useState<{ k: string; asc: boolean }>({ k: 'unidad', asc: true })
+  const clp = useCLP()
   const columnas = ([
     { k: 'unidad', nombre: 'Unidad', valor: (f) => (/^\d+$/.test(f.unidad) ? Number(f.unidad) : f.unidad), ver: (f) => f.unidad },
     { k: 'tipologia', nombre: 'Tipología', valor: (f) => f.tipologia, ver: (f) => f.tipologia || '—', solo: 'dep' },
     { k: 'm2', nombre: 'm² útil', valor: (f) => f.m2, ver: (f) => (f.m2 === null ? '—' : f.m2.toLocaleString('es-CL', { maximumFractionDigits: 1 })), solo: 'dep' },
-    { k: 'actual', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} actual (${unidadDe(tipo)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo)), cursiva: (f) => f.actualInferido },
-    { k: 'anterior', nombre: 'Hace 12 meses', valor: (f) => f.anterior, ver: (f) => (f.anterior === null ? 'Vacante' : uf(f.anterior, tipo)), cursiva: (f) => f.anteriorInferido },
+    { k: 'actual', nombre: `${tipo === 'dep' ? 'Sin descuento' : 'Renta'} actual (${unidadDe(tipo, clp)})`, valor: (f) => f.actual, ver: (f) => (f.actual === null ? 'Vacante' : uf(f.actual, tipo, clp)), cursiva: (f) => f.actualInferido },
+    { k: 'anterior', nombre: 'Hace 12 meses', valor: (f) => f.anterior, ver: (f) => (f.anterior === null ? 'Vacante' : uf(f.anterior, tipo, clp)), cursiva: (f) => f.anteriorInferido },
     { k: 'variacion', nombre: 'Variación', valor: (f) => f.variacion, ver: (f) => pct(f.variacion, true), clase: (f) => colorVar(f.variacion) },
-    { k: 'efectiva', nombre: 'Efectiva actual', valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo), cursiva: (f) => f.actualInferido, solo: 'dep' },
+    { k: 'efectiva', nombre: 'Efectiva actual', valor: (f) => f.efectiva, ver: (f) => uf(f.efectiva, tipo, clp), cursiva: (f) => f.actualInferido, solo: 'dep' },
   ] as Columna[]).filter((c) => !c.solo || c.solo === tipo)
   const col = columnas.find((c) => c.k === orden.k) ?? columnas[0]
   // Vacíos siempre al final, en cualquier sentido.
@@ -381,7 +417,7 @@ function TablaUnidades({ filas, tipo, mes, edificio, titulo }: { filas: FilaUnid
     <Tarjeta titulo={`Seguimiento de tarifas por unidad · ${titulo}`} subtitulo={<Datos pares={[['Actual', etiquetaMes(mes)], ['Comparado con', etiquetaMes(sumarMeses(mes, -12))], ['Inferido (antes de PopEstate)', <i className="font-normal">0,000</i>]]} />}
       controles={<BotonExcel deshabilitado={!filas.length} bajar={async () => {
         const { descargarTarifas } = await import('./excel')
-        await descargarTarifas(ordenadas, { edificio: edificio.nombre, tipo, mes, titulo }, `Tarifas ${edificio.corto} ${titulo} ${mes}.xlsx`)
+        await descargarTarifas(ordenadas, { edificio: edificio.nombre, tipo, mes, titulo, clp }, `Tarifas ${edificio.corto} ${titulo} ${mes}.xlsx`)
       }} />}>
       {!filas.length ? <Mensaje>Sin unidades.</Mensaje> : (
         <div className="max-h-[calc(100vh-11rem)] overflow-auto">

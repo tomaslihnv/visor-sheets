@@ -14,7 +14,7 @@ export interface Filtros {
   sub2: string
   orientaciones: string[]
   vencHasta: number | null // contratos que vencen en ≤ N días; null = sin filtro
-  uf: [number, number] | null // canon UF/m² de los contratos; null = sin filtro
+  uf: [number, number] | null // canon por m² de los contratos, en la moneda del visor (UF o CLP); null = sin filtro
 }
 
 export const FILTROS_INICIALES: Filtros = { bien: 'todos', estado: 'todas', tipo: '', sub1: '', sub2: '', orientaciones: [], vencHasta: null, uf: null }
@@ -42,9 +42,13 @@ function pasaSinUF(u: Unidad | undefined, f: Filtros): boolean {
   return true
 }
 
-export function unidadVisible(u: Unidad | undefined, f: Filtros): boolean {
+// Canon por m² en la moneda elegida.
+export const canonM2 = (u: Unidad, clp = false) => (clp ? u.canonCLPm2 : u.canonUFm2)
+
+export function unidadVisible(u: Unidad | undefined, f: Filtros, clp = false): boolean {
   if (!pasaSinUF(u, f)) return false
-  if (f.uf && u?.categoria === 'contrato') return u.canonUFm2 !== null && u.canonUFm2 >= f.uf[0] && u.canonUFm2 <= f.uf[1]
+  const v = u && canonM2(u, clp)
+  if (f.uf && u?.categoria === 'contrato') return v != null && v >= f.uf[0] && v <= f.uf[1]
   return true
 }
 
@@ -54,12 +58,13 @@ export const estacVisible = (e: Estacionamiento, f: Filtros) =>
 export const bodegaVisible = (b: Bodega, f: Filtros) =>
   (f.bien === 'todos' || f.bien === 'bodegas') && pasaEstado(b.categoria, f.estado, false)
 
-const redondeo = (v: number, hacia: 'abajo' | 'arriba') => (hacia === 'abajo' ? Math.floor(v * 100) : Math.ceil(v * 100)) / 100
+// UF a centésimas; pesos a centenas.
+const redondeo = (v: number, hacia: 'abajo' | 'arriba', clp: boolean) => { const k = clp ? 0.01 : 100; return (hacia === 'abajo' ? Math.floor(v * k) : Math.ceil(v * k)) / k }
 
-// Rango de canon UF/m² entre las unidades que pasan los demás filtros: el control se acota a lo visible.
-export function rangoUF(unidades: Iterable<Unidad>, f: Filtros): [number, number] | null {
-  const v = [...unidades].filter((u) => u.canonUFm2 !== null && pasaSinUF(u, f)).map((u) => u.canonUFm2!)
-  return v.length ? [redondeo(Math.min(...v), 'abajo'), redondeo(Math.max(...v), 'arriba')] : null
+// Rango de canon por m² entre las unidades que pasan los demás filtros: el control se acota a lo visible.
+export function rangoUF(unidades: Iterable<Unidad>, f: Filtros, clp = false): [number, number] | null {
+  const v = [...unidades].filter((u) => canonM2(u, clp) !== null && pasaSinUF(u, f)).map((u) => canonM2(u, clp)!)
+  return v.length ? [redondeo(Math.min(...v), 'abajo', clp), redondeo(Math.max(...v), 'arriba', clp)] : null
 }
 
 export function rangoVencimiento(unidades: Iterable<Unidad>): [number, number] | null {

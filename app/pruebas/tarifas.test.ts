@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cifra, conGGCC, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, spotMensual, variaciones } from '../src/tarifas/datos'
+import { cifra, conGGCC, enPesos, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, spotMensual, variaciones } from '../src/tarifas/datos'
 
 const fila = (tipo: string, unidad: string, m2: string, mes: string, renta: string, efectiva = renta, inferido = '0', tipologia = '1D+1B') =>
   ({ tipo, unidad, tipologia, m2_util: m2, mes, renta, renta_efectiva: efectiva, inferido })
@@ -157,5 +157,21 @@ describe('precio spot', () => {
     expect(h[0]).toMatchObject({ unidad: '101', mes: '2026-03', anterior: 0.4 })
     expect(h[0].variacion).toBeCloseTo(0.1)
     expect(registros([{ tipo: 'dep', unidad: '1', mes: '2026-01', renta: '1' }])[0].hito).toBeNull()
+  })
+})
+
+describe('tarifas: en pesos', () => {
+  it('multiplica renta, efectiva y ggcc por la UF de su mes; vacantes quedan vacantes', () => {
+    const regs = registros([
+      { ...fila('dep', '101', '40', '2026-01', '0.40', '0.38'), ggcc: '0.07' },
+      fila('dep', '101', '40', '2026-02', '0.40'),
+      fila('dep', '102', '40', '2026-02', ''),
+    ])
+    const p = enPesos(regs, new Map([['2026-01', 39000], ['2026-02', 40000]]))
+    expect(p[0].renta).toBeCloseTo(15600)
+    expect(p[0].efectiva).toBeCloseTo(14820)
+    expect(p[0].ggcc).toBeCloseTo(2730)
+    expect(p[1].renta).toBeCloseTo(16000)
+    expect(p[2].renta).toBeNull()
   })
 })

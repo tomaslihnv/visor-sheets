@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { FILTROS_INICIALES, type EstadoFiltro, type Filtros, type TipoBien } from '../dominio/filtros'
+import { monto } from '../ui/Moneda'
 import { NOMBRE_ORIENTACION } from '../dominio/metricas'
 import { Desplegable } from '../ui/Desplegable'
 
@@ -27,13 +28,14 @@ function Opciones<T extends string>({ valor, opciones, onChange }: { valor: T; o
 export const filtrosActivos = (f: Filtros) =>
   (Object.keys(FILTROS_INICIALES) as (keyof Filtros)[]).filter((k) => JSON.stringify(f[k]) !== JSON.stringify(FILTROS_INICIALES[k])).length
 
-export function PanelFiltros({ filtros, cambiar, cerrar, tipologias, rangoVenc, rangoUF }: {
+export function PanelFiltros({ filtros, cambiar, cerrar, tipologias, rangoVenc, rangoUF, clp = false }: {
   filtros: Filtros
   cambiar: (f: Partial<Filtros>) => void
   cerrar: () => void
   tipologias: { tipo: string[]; sub1: string[]; sub2: string[] }
   rangoVenc: [number, number] | null
   rangoUF: [number, number] | null
+  clp?: boolean
 }) {
   const uf = filtros.uf ?? rangoUF
   return (
@@ -85,18 +87,18 @@ export function PanelFiltros({ filtros, cambiar, cerrar, tipologias, rangoVenc, 
       )}
 
       {rangoUF && uf && (
-        <Seccion titulo="Canon UF/m²">
+        <Seccion titulo={clp ? 'Canon CLP/m²' : 'Canon UF/m²'}>
           <div className="space-y-1">
             {(['desde', 'hasta'] as const).map((lado, i) => (
               <label key={lado} className="flex items-center gap-2 text-xs text-gris">
                 <span className="w-10">{lado === 'desde' ? 'Desde' : 'Hasta'}</span>
-                <input type="range" min={rangoUF[0]} max={rangoUF[1]} step={0.01} value={uf[i]} className="flex-1 accent-acento"
+                <input type="range" min={rangoUF[0]} max={rangoUF[1]} step={clp ? 100 : 0.01} value={uf[i]} className="flex-1 accent-acento"
                   onChange={(e) => {
                     const v = +e.target.value
                     const nuevo: [number, number] = i === 0 ? [Math.min(v, uf[1]), uf[1]] : [uf[0], Math.max(v, uf[0])]
                     cambiar({ uf: nuevo[0] <= rangoUF[0] && nuevo[1] >= rangoUF[1] ? null : nuevo })
                   }} />
-                <span className="w-9 text-right font-medium text-oscuro tabular-nums">{uf[i].toFixed(2)}</span>
+                <span className={`${clp ? 'w-14' : 'w-9'} text-right font-medium text-oscuro tabular-nums`}>{monto(uf[i], 2, clp)}</span>
               </label>
             ))}
           </div>

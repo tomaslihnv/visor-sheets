@@ -1,6 +1,7 @@
 // Detalle de tarifas actuales: estatus, canon y velocidad de renta / ocupación, como los cuadros de
 // "Evolución de Arriendos" del Rent Roll y con sus mismos colores (cálculos en foto.ts). Lee EA, EST, BOD y UF;
 // el inicio de renta viene de la base histórica.
+import { enMoneda, useCLP } from '../ui/Moneda'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
@@ -63,10 +64,12 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
   const uf = ufPlanilla ?? ufRespaldo ?? null
   const ufPend = hojaUF.cargando || (ufPlanilla === null && ufRespaldo === undefined)
   const meses = mesesDesde(inicio)
+  // En CLP los montos en UF (pesos ÷ UF) vuelven a pesos: se calcula con UF = 1 y no hay que esperarla.
+  const enCLP = useCLP(), ufCalc = enCLP ? 1 : uf, ufPendCalc = !enCLP && ufPend, colsCanon = enCLP ? 7 : 8
 
   const estatus = useMemo(() => estatusActual(us, estac, bodegas), [us, estac, bodegas])
-  const canon = useMemo(() => canonActual(us, estac, bodegas, uf), [us, estac, bodegas, uf])
-  const velocidad = useMemo(() => velocidadOcupacion(us, meses, uf), [us, meses, uf])
+  const canon = useMemo(() => canonActual(us, estac, bodegas, ufCalc), [us, estac, bodegas, ufCalc])
+  const velocidad = useMemo(() => velocidadOcupacion(us, meses, ufCalc), [us, meses, ufCalc])
   const vivienda = (nombre: string) => !['Estacionamientos', 'Bodegas'].includes(nombre)
 
   if ('error' in ea) return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado}><Mensaje>No se pudo leer EA: {ea.error}</Mensaje></Tarjeta>
@@ -111,23 +114,23 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
 
         <Cuadro>
           <thead>
-            <Titulo texto="Canon actual" columnas={8} />
-            <Encabezados nombres={['Tipología', 'm² total', 'm² contratos', 'm² prom.', 'Canon UF', 'Canon CLP', 'UF/m²', 'Canon p90']} />
+            <Titulo texto="Canon actual" columnas={colsCanon} />
+            <Encabezados nombres={['Tipología', 'm² total', 'm² contratos', 'm² prom.', ...(enCLP ? [] : ['Canon UF']), 'Canon CLP', enMoneda('UF/m²', enCLP), 'Canon p90']} />
           </thead>
           <tbody>
             {partes(canon).map(({ clave, nombre, fila: f, sub }) => {
               const viv = typeof nombre !== 'string' || vivienda(nombre)
-              const v = (x: ReactNode, conUF = false) => (!f || (conUF && ufPend) ? P : x)
+              const v = (x: ReactNode, conUF = false) => (!f || (conUF && ufPendCalc) ? P : x)
               const tr = (
                 <tr key={clave} className={claseFila(sub)}>
                   <td className={`${celda} ${primera} bg-white`}>{nombre}</td>
                   <td className={celda}>{viv && v(f && n(f.m2Total, 1))}</td><td className={celda}>{viv && v(f && n(f.m2Contratos, 1))}</td>
                   <td className={celda}>{viv && v(f && n(f.m2Prom, 1))}</td>
-                  <td className={celda}>{v(f && n(f.canonUF, 2), true)}</td><td className={celda}>{v(f && clp(f.canonCLP))}</td>
-                  <td className={`${celda} ${sub ? CLAVE : ''}`}>{viv && v(f && n(f.ufm2, 3), true)}</td><td className={celda}>{v(f && clp(f.p90))}</td>
+                  {!enCLP && <td className={celda}>{v(f && n(f.canonUF, 2), true)}</td>}<td className={celda}>{v(f && clp(f.canonCLP))}</td>
+                  <td className={`${celda} ${sub ? CLAVE : ''}`}>{viv && v(f && n(f.ufm2, enCLP ? 0 : 3), true)}</td><td className={celda}>{v(f && clp(f.p90))}</td>
                 </tr>
               )
-              return sub ? [tr, <Separador key="sep" columnas={8} />] : tr
+              return sub ? [tr, <Separador key="sep" columnas={colsCanon} />] : tr
             })}
           </tbody>
         </Cuadro>
@@ -138,7 +141,7 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
           <tr className="text-[11px]">
             <th className={`${BANDA} ${primera}`} />
             <th colSpan={4} className={`${BANDA} px-2 py-1.5 text-center whitespace-nowrap`}>Velocidad de renta y ocupación</th>
-            {['Unidades totales', 'm² útiles totales', 'Promedio m² útiles', 'Promedio UF/m²', 'Promedio GGCC CLP', 'Promedio canon CLP'].map((g) => (
+            {['Unidades totales', 'm² útiles totales', 'Promedio m² útiles', enMoneda('Promedio UF/m²', enCLP), 'Promedio GGCC CLP', 'Promedio canon CLP'].map((g) => (
               <th key={g} colSpan={3} className={`${BANDA} border-l border-white/30 px-2 py-1.5 text-center whitespace-nowrap`}>{g}</th>
             ))}
           </tr>
@@ -172,7 +175,7 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
                     {tres(f.unidades, (v) => n(v))}
                     {tres(f.m2, (v) => n(v, 0))}
                     {tres(f.m2Prom, (v) => n(v, 1))}
-                    {tres(f.ufm2, (v) => n(v, 2), ufPend)}
+                    {tres(f.ufm2, (v) => n(v, enCLP ? 0 : 2), ufPendCalc)}
                     {tres(f.ggcc, (v) => n(v))}
                     {tres(f.canon, (v) => n(v))}
                   </tr>

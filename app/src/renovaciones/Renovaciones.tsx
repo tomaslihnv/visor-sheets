@@ -1,4 +1,5 @@
 // Renovaciones: residentes cuyo contrato vence en un rango de días (hoja Vencimientos), con el estado de su renovación.
+import { useCLP } from '../ui/Moneda'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Edificio } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
@@ -224,24 +225,27 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
   // Columnas fijas: la zona que se desliza empieza en el borde de la tabla (sin margen interno), así nada asoma a su
   // izquierda; la segunda lleva la línea que las separa de lo que se desliza.
   const fija = 'sticky z-10 bg-white group-hover:bg-slate-50', divide = 'shadow-[inset_-1px_0_0_0_#e2e8f0]'
+  // En CLP no van las columnas en UF (repetirían las de pesos) y el canon por m² queda en pesos.
+  const pm2 = (v: number | null) => pesos(v === null ? null : Math.round(v))
+  const clp = useCLP(), ufm2 = clp ? 'CLP/m²' : 'UF/m²', nota = clp ? null : <span className="font-normal text-gris">· UF al inicio de cada contrato</span>
   return (
     <div className="overflow-x-auto max-sm:hidden">
       <table className="w-full text-[13px] tabular-nums">
         <thead className="text-[11px] text-gris">
           <tr>
             <th colSpan={2} className={`${fija} left-0`} /><th colSpan={4} />
-            <th colSpan={5} className={grupo}>Canon <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
+            <th colSpan={clp ? 4 : 5} className={grupo}>Canon {nota}</th>
             <th />
-            <th colSpan={6} className={grupo}>GGCC <span className="font-normal text-gris">· UF al inicio de cada contrato</span></th>
+            <th colSpan={clp ? 4 : 6} className={grupo}>GGCC {nota}</th>
             <th />
           </tr>
           <tr className="border-b border-slate-200 uppercase">
             <th className={`${thIzq} ${fija} ${ancho1} left-0 pl-0`}>Vence</th>
             <th className={`${thIzq} ${fija} ${divide} left-[9.5rem]`}>Un. anterior</th><th className={thIzq}>Un. nueva</th>
             <th className={thIzq}>Tipología anterior</th><th className={thIzq}>Tipología nueva</th><th className={thIzq}>Renueva</th>
-            <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
+            <th className={th}>Anterior CLP</th>{!clp && <th className={th}>Anterior UF</th>}<th className={th}>Nuevo CLP</th><th className={th}>{ufm2}</th><th className={th}>Aumento</th>
             <th className={th}>Superficie m²</th>
-            <th className={th}>Anterior CLP</th><th className={th}>Anterior UF</th><th className={th}>Nuevo CLP</th><th className={th}>Nuevo UF</th><th className={th}>UF/m²</th><th className={th}>Aumento</th>
+            <th className={th}>Anterior CLP</th>{!clp && <th className={th}>Anterior UF</th>}<th className={th}>Nuevo CLP</th>{!clp && <th className={th}>Nuevo UF</th>}<th className={th}>{ufm2}</th><th className={th}>Aumento</th>
             <th className={`${th} pr-0`}>Aumento total</th>
           </tr>
         </thead>
@@ -250,7 +254,7 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
             // Lo nuevo (UF/m²) se mide con la superficie de la unidad nueva; distinto de la anterior se marca en ámbar.
             const nueva = r.deptoNuevo ?? r.depto, sup = m2.get(r.depto) ?? null, supNueva = m2.get(nueva) ?? null
             const tipoNuevo = r.deptoNuevo ? (r.deptoNuevo === r.depto ? r.tipologia : tipos.get(r.deptoNuevo) ?? '—') : null
-            const c = cifras(r, supNueva, ufDe(r.inicio), ufDe(r.inicioNueva)), cambia = 'font-semibold text-amber-700'
+            const c = clp ? cifras(r, supNueva, 1) : cifras(r, supNueva, ufDe(r.inicio), ufDe(r.inicioNueva)), cambia = 'font-semibold text-amber-700'
             return (
               <tr key={`${r.depto}-${i}`} className="group hover:bg-slate-50">
                 <td className={`${fija} ${ancho1} left-0 py-1.5 pr-2 whitespace-nowrap`}><Plazo dias={r.dias} mayuscula /> <span className="text-xs text-gris">| {ddmmaa(r.fecha)}</span></td>
@@ -259,9 +263,9 @@ function Tabla({ filas, m2, tipos, ufDe }: { filas: Renovacion[]; m2: Map<string
                 <td className="px-2 py-1.5">{r.tipologia}</td>
                 <td className={`px-2 py-1.5 ${tipoNuevo && tipoNuevo !== r.tipologia ? cambia : tipoNuevo ? '' : 'text-slate-300'}`}>{tipoNuevo ?? '—'}</td>
                 <td className="px-2 py-1.5"><Estado r={r} /></td>
-                {celda(pesos(r.renta))}{celda(n(c.canonUF))}{celda(pesos(r.rentaNueva), 'font-semibold')}{celda(n(c.canonNuevoUFm2, 3))}{porc(c.aumentoCanon)}
+                {celda(pesos(r.renta))}{!clp && celda(n(c.canonUF))}{celda(pesos(r.rentaNueva), 'font-semibold')}{celda(clp ? pm2(c.canonNuevoUFm2) : n(c.canonNuevoUFm2, 3))}{porc(c.aumentoCanon)}
                 {celda(supNueva !== null && sup !== null && supNueva !== sup ? `${n(sup, 1)} → ${n(supNueva, 1)}` : n(sup ?? supNueva, 1), 'text-gris')}
-                {celda(pesos(r.ggcc))}{celda(n(c.ggccUF))}{celda(pesos(r.ggccNueva), 'font-semibold')}{celda(n(c.ggccNuevoUF))}{celda(n(c.ggccUFm2, 3))}{porc(c.aumentoGGCC)}
+                {celda(pesos(r.ggcc))}{!clp && celda(n(c.ggccUF))}{celda(pesos(r.ggccNueva), 'font-semibold')}{!clp && celda(n(c.ggccNuevoUF))}{celda(clp ? pm2(c.ggccUFm2) : n(c.ggccUFm2, 3))}{porc(c.aumentoGGCC)}
                 {porc(c.aumentoTotal, true)}
               </tr>
             )
