@@ -28,6 +28,7 @@ describe('caracterización', () => {
       { 'Actividad Laboral': 'Profesora', Estatus: 'Estudiante', 'Habitantes (n°)': '1' },
     ]
     expect(ocupacionResidentes(c).map((b) => [b.nombre, b.n])).toEqual([['Legal', 1], ['Educación', 1], ['Estudiantes', 1]])
+    expect(ocupacionResidentes([...c, { 'Actividad Laboral': 'Astronauta' }]).map((b) => b.pct)).toEqual([33, 33, 33]) // 'Otros' fuera del 100%
     expect(indicadores(ea, c, [2, 4, null]).personasPorHogar).toBe(1.5)
     expect(indicadores(ea, c, [2, 4, null]).salarioArriendo).toBe(3)
   })
