@@ -7,13 +7,12 @@
 import type { Fila } from '../datos/hojas'
 import { buscarColumna, texto } from '../datos/columnas'
 import { numero } from '../datos/numeros'
-import { mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
-import type { Registro } from './datos'
+import { claveDeFecha, mesActual, sumarMeses, type ClaveMes } from '../datos/fechas'
 import { categoriaUnidad, type Categoria } from '../dominio/categorias'
 import type { Bodega, Estacionamiento } from '../dominio/subterraneo'
 
 export interface UnidadFoto {
-  unidad: string; tipo: string; sub: string; m2: number | null; categoria: Categoria
+  tipo: string; sub: string; m2: number | null; categoria: Categoria
   arrendada: boolean // Estatus 1 en EA (contrato vigente)
   canon: number | null; ggcc: number | null // CLP
 }
@@ -31,7 +30,7 @@ export function unidadesFoto(filas: Fila[]): UnidadFoto[] {
     ggcc: b((k) => k.includes('GGCC') && k.includes('DEPTO')) ?? 'GGCC Deptos.',
   }
   return filas.filter((f) => texto(f[col.unidad]) && texto(f[col.tipo])).map((f) => ({
-    unidad: texto(f[col.unidad]), tipo: texto(f[col.tipo]), sub: texto(f[col.sub]), m2: numero(f[col.util]),
+    tipo: texto(f[col.tipo]), sub: texto(f[col.sub]), m2: numero(f[col.util]),
     categoria: categoriaUnidad(f['Destino'], f['Estatus']),
     arrendada: texto(f['Estatus']) === '1',
     canon: numero(f[col.canon]), ggcc: numero(f[col.ggcc]),
@@ -171,27 +170,19 @@ export function ufDelDia(filas: Fila[], hoy = new Date()): number | null {
   return ult ? numero(ult.valor) : null
 }
 
-// 4) Cierres netos de los últimos 12 meses cerrados (deptos.). Fuente por mes:
-// - foto: la pestaña _Cierres del Rent Roll (estatus de EA guardado por el Apps Script; la última foto del mes = cierre).
-// - estimado: la base histórica, unidades con renta / (unidades − pilotos de hoy). No se sabe qué pilotos había antes;
-//   los de hoy tampoco cuentan como arrendados aunque la base les traiga renta.
-export interface Cierre { mes: ClaveMes; neta: number | null; estimado: boolean }
+// 4) Cierres netos de los últimos 12 meses cerrados (deptos.): arriendos acumulados reales de la hoja Evolución
+// (la misma serie del gráfico Evolución de Arriendos) / (deptos. − pilotos de hoy, de EA).
+export interface Cierre { mes: ClaveMes; neta: number | null }
 
-export function cierresNetos(fotos: Fila[], regs: Registro[], pilotosHoy: string[], hoy = new Date()): Cierre[] {
-  const pilotos = new Set(pilotosHoy)
-  const porFoto = new Map<string, number | null>()
-  for (const f of fotos) {
-    const total = numero(f['Total']), pilotos = numero(f['Pilotos']) ?? 0, contratos = numero(f['Contratos'])
-    if (total !== null && contratos !== null) porFoto.set(texto(f['Mes']).slice(0, 7), div(contratos, total - pilotos))
+export function cierresNetos(evolucion: Fila[], deptos: number, pilotos: number, hoy = new Date()): Cierre[] {
+  const acumulados = new Map<string, number | null>()
+  for (const f of evolucion) {
+    const mes = claveDeFecha(f['Fecha'] ?? '')
+    if (mes) acumulados.set(mes, numero(f['Arriendos acumulados reales (un.)']))
   }
-  const deps = regs.filter((r) => r.tipo === 'dep')
   const fin = sumarMeses(mesActual(hoy), -1)
   return Array.from({ length: 12 }, (_, k) => {
-    const mes = sumarMeses(fin, k - 11)
-    if (porFoto.has(mes)) return { mes, neta: porFoto.get(mes)!, estimado: false }
-    const delMes = deps.filter((r) => r.mes === mes)
-    // Solo se descuentan los pilotos que la base trae ese mes (por nombre): si no calzan, queda bruta, nunca sobre 100%.
-    const sinPilotos = delMes.filter((r) => !pilotos.has(r.unidad))
-    return { mes, neta: div(sinPilotos.filter((r) => r.renta !== null).length, sinPilotos.length), estimado: true }
+    const mes = sumarMeses(fin, k - 11), a = acumulados.get(mes) ?? null
+    return { mes, neta: a === null ? null : div(a, deptos - pilotos) }
   })
 }
