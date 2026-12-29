@@ -145,8 +145,7 @@ export function opcionesPorDefecto(filas: Fila[], hoy = new Date()): Opciones | 
   if (!meses.length) return null
   const conReal = meses.filter(([m, f]) => m <= mesActual(hoy) && valor(f, c.realUn) !== null)
   const mesReporte = (conReal.at(-1) ?? meses[0])[0]
-  const primero = meses[0][0]
-  const desde = sumarMeses(mesReporte, -11) > primero ? sumarMeses(mesReporte, -11) : primero
+  const desde = meses[0][0] // todo el horizonte de la hoja
   return { mesReporte, desde, hasta: meses.at(-1)![0] }
 }
 
