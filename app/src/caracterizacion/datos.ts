@@ -172,6 +172,10 @@ export function personasPorTipo(contratos: Fila[], ea: Fila[]): PorTipo[] {
   return porTipoConTotal(contratos.map((f) => ({ tipo: (depto && tipoDe.get(texto(f[depto]).toUpperCase())) || '', v: decimal(f[hab]) })))
 }
 
+// Salario (CLP) por tipología (contratos vigentes).
+export const salarioPorTipo = (unidades: { tipo: string; salario: number | null }[]) =>
+  porTipoConTotal(unidades.map((u) => ({ tipo: u.tipo, v: u.salario ?? 0 })))
+
 // Salario/arriendo por tipología (contratos vigentes).
 export const salarioArriendoPorTipo = (unidades: { tipo: string; salarioArriendo: number | null }[]) =>
   porTipoConTotal(unidades.map((u) => ({ tipo: u.tipo, v: u.salarioArriendo ?? 0 })))

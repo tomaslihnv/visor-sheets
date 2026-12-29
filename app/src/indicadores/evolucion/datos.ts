@@ -47,7 +47,7 @@ export function netosMensuales(evol: Fila[], rango: Rango, corte: ClaveMes): Pun
       const a = numero(f[acumulado]), b = numero(filas[i - 1].f[acumulado])
       if (a !== null && b !== null) neto = Math.round(a - b)
     }
-    return [{ mes, etiqueta: etiquetaMes(mes), neto, real: mes < corte }]
+    return [{ mes, etiqueta: etiquetaMes(mes), neto, real: mes <= corte }] // el mes en curso ya cuenta como real
   })
 }
 
