@@ -6,6 +6,7 @@ import { EDIFICIOS } from './edificios'
 import { Pildora } from './ui/Pildora'
 import { InterruptorMoneda } from './ui/Moneda'
 import { salir } from './auth'
+import { borrarCopiaLocal } from './datos/hojas'
 import { Renovaciones } from './renovaciones/Renovaciones'
 import { EvolucionArriendos } from './indicadores/evolucionArriendos/Grafico'
 import { StackingPlan } from './stacking/StackingPlan'
@@ -102,7 +103,7 @@ export function App({ usuario }: { usuario: User }) {
           <h1 className="sr-only">{edificio.nombre}</h1>
           <InterruptorMoneda />
           <span className="hidden shrink-0 text-sm text-gris md:inline" title={usuario.email ?? undefined}>{bienvenida}</span>
-          <button onClick={salir} className="shrink-0 text-xs font-medium text-gris hover:text-oscuro">Salir</button>
+          <button onClick={() => borrarCopiaLocal().then(salir)} className="shrink-0 text-xs font-medium text-gris hover:text-oscuro">Salir</button>
         </div>
         <nav ref={pestanasNav} className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 [scrollbar-width:none] sm:px-6 max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)]">
           {MENU.map((m) => typeof m === 'string'
