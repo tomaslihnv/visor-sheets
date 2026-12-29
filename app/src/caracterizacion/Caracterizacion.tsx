@@ -10,7 +10,7 @@ import { Bloque } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
 import { esMovil } from '../ui/movil'
-import { composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
+import { composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, salarioPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -35,6 +35,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const vigentes = useMemo(() => [...unidades.values()].filter((u) => u.categoria === 'contrato'), [unidades])
   const kpi = useMemo(() => indicadores(ea, filasC, vigentes.map((u) => u.salarioArriendo)), [ea, filasC, vigentes])
   const porTipo = useMemo(() => salarioArriendoPorTipo(vigentes), [vigentes])
+  const salarios = useMemo(() => salarioPorTipo(vigentes), [vigentes])
   const estacTipos = useMemo(() => estacPorTipo(ea), [ea])
   const paises = useMemo(() => nacionalidades(ea), [ea])
   const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
@@ -67,6 +68,9 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
           <div className="divide-y divide-slate-100">
             <Seccion icono={PERSONAS} titulo="Personas por hogar">
               <PorTipologia filas={personas} cifra={(v) => coma(v)} />
+            </Seccion>
+            <Seccion icono={BILLETE} titulo="Salario (MM$)">
+              <PorTipologia filas={salarios} cifra={(v) => coma(v / 1e6, 2)} />
             </Seccion>
             <Seccion icono={BILLETE} titulo="Salario / arriendo">
               <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
@@ -171,7 +175,7 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
 function EsqueletoSecciones() {
   return (
     <div className="divide-y divide-slate-100" role="status" aria-label="Cargando caracterización">
-      {[PERSONAS, BILLETE, AUTO].map((icono, i) => (
+      {[PERSONAS, BILLETE, BILLETE, AUTO].map((icono, i) => (
         <section key={i} className="py-4 first:pt-0">
           <header className="mb-3 flex items-center gap-2 text-gris"><span className="h-4 w-4 shrink-0 opacity-40">{icono}</span><Bloque className="h-3 w-28" /></header>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
