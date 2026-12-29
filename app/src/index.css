@@ -54,6 +54,31 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
 }
 @media (prefers-reduced-motion: reduce) { .cambio-moneda main { animation: none; } }
 
+/* UF ↔ CLP con View Transitions (Moneda.tsx). Tragamonedas: la página vieja sube y se desenfoca y la nueva llega
+   desde abajo con rebote; el encabezado queda quieto. La moneda gira sobre su eje (sale la cara vieja, entra la
+   nueva con rebote) y el nombre cambia con desenfoque. */
+header { view-transition-name: encabezado; }
+.moneda { view-transition-name: moneda; }
+.moneda-nombre { view-transition-name: moneda-nombre; }
+::view-transition-old(root) { animation: slot-sale 0.35s cubic-bezier(0.5, 0, 1, 0.5) both; }
+::view-transition-new(root) { animation: slot-entra 0.6s 0.12s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes slot-sale { to { transform: translateY(-48px); opacity: 0; filter: blur(8px); } }
+@keyframes slot-entra { from { transform: translateY(64px); opacity: 0; filter: blur(8px); } }
+::view-transition-group(moneda), ::view-transition-group(moneda-nombre) { animation-duration: 0s; }
+::view-transition-image-pair(moneda) { perspective: 120px; }
+::view-transition-old(moneda) { animation: moneda-sale 0.22s cubic-bezier(0.5, 0, 1, 0.5) both; }
+::view-transition-new(moneda) { animation: moneda-entra 0.6s 0.2s cubic-bezier(0.34, 1.9, 0.64, 1) both; }
+[data-moneda='uf']::view-transition-old(moneda) { animation-name: moneda-sale-izq; }
+[data-moneda='uf']::view-transition-new(moneda) { animation-name: moneda-entra-izq; }
+@keyframes moneda-sale { to { transform: rotateY(90deg) scale(1.15); } }
+@keyframes moneda-entra { from { transform: rotateY(-90deg) scale(1.15); } }
+@keyframes moneda-sale-izq { to { transform: rotateY(-90deg) scale(1.15); } }
+@keyframes moneda-entra-izq { from { transform: rotateY(90deg) scale(1.15); } }
+::view-transition-old(moneda-nombre) { animation: nombre-sale 0.25s ease-in both; }
+::view-transition-new(moneda-nombre) { animation: nombre-entra 0.35s 0.15s ease-out both; }
+@keyframes nombre-sale { to { opacity: 0; filter: blur(4px); transform: translateY(-6px); } }
+@keyframes nombre-entra { from { opacity: 0; filter: blur(4px); transform: translateY(6px); } }
+
 /* ── Pantalla de inicio: intro y rotación de fotos ─────────────────────────────── */
 /* Curva "editorial" de los sitios premiados: arranca lento, acelera y frena suave. */
 @keyframes telon { from { clip-path: inset(100% 0 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 28px); } }
