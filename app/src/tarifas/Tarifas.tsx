@@ -184,12 +184,12 @@ function useUFMensual(regs: Registro[], activo: boolean): Map<ClaveMes, number> 
 
 type Vista = 'historicas' | 'actuales'
 // La vista elegida sobrevive al cambio de edificio (la página se vuelve a montar con otra key).
-let ultimaVista: Vista = 'historicas'
-const VISTAS: [Vista, string, string][] = [['historicas', 'Tarifas históricas', 'Históricas'], ['actuales', 'Detalle de tarifas actuales', 'Detalle actual']]
+let ultimaVista: Vista = 'actuales'
+const VISTAS: [Vista, string, string][] = [['actuales', 'Detalle de tarifas actuales', 'Detalle actual'], ['historicas', 'Tarifas históricas', 'Históricas']]
 
 // Selector de vista tipo interruptor: el fondo blanco marca la opción elegida (sin animación).
 function Pastilla({ valor, onChange }: { valor: Vista; onChange: (v: Vista) => void }) {
-  const a = valor === 'actuales'
+  const a = valor === 'historicas'
   return (
     <div className="relative grid grid-cols-2 rounded-full bg-slate-100 p-1 text-sm font-semibold max-sm:w-full max-sm:text-xs sm:inline-grid" role="tablist">
       <span aria-hidden className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow-sm ring-1 ring-slate-200 ${a ? 'translate-x-full' : ''}`} />
