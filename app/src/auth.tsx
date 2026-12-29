@@ -25,6 +25,9 @@ const permitido = (email: string | null) => !!email && DOMINIOS.some((d) => emai
 
 export const salir = () => signOut(auth)
 
+// Correo de la sesión: separa la copia local de las hojas entre cuentas del mismo equipo.
+export const correoSesion = () => auth.currentUser?.email ?? ''
+
 // Token de Firebase de la sesión actual (Firebase lo renueva solo cuando vence).
 export async function tokenSesion(): Promise<string> {
   if (!auth.currentUser) throw new Error('No hay sesión iniciada')
