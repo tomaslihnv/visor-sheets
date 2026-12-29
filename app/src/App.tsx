@@ -100,8 +100,8 @@ export function App({ usuario }: { usuario: User }) {
             ))}
           </nav>
           <h1 className="sr-only">{edificio.nombre}</h1>
-          <span className="hidden shrink-0 text-sm text-gris md:inline" title={usuario.email ?? undefined}>{bienvenida}</span>
           <InterruptorMoneda />
+          <span className="hidden shrink-0 text-sm text-gris md:inline" title={usuario.email ?? undefined}>{bienvenida}</span>
           <button onClick={salir} className="shrink-0 text-xs font-medium text-gris hover:text-oscuro">Salir</button>
         </div>
         <nav ref={pestanasNav} className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 [scrollbar-width:none] sm:px-6 max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)]">
