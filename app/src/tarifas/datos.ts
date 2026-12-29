@@ -51,6 +51,14 @@ export function registros(filas: Fila[]): Registro[] {
 export const conGGCC = (regs: Registro[]): Registro[] =>
   regs.map((r) => (r.renta === null || r.ggcc === null ? r : { ...r, renta: r.renta + r.ggcc, efectiva: (r.efectiva ?? r.renta) + r.ggcc }))
 
+// En pesos: renta, efectiva y GGCC por la UF de su mes (la base viene en UF).
+export const enPesos = (regs: Registro[], uf: Map<ClaveMes, number>): Registro[] =>
+  regs.map((r) => {
+    const k = uf.get(r.mes)
+    const x = (v: number | null) => (v === null || !k ? v : v * k)
+    return { ...r, renta: x(r.renta), efectiva: x(r.efectiva), ggcc: x(r.ggcc) }
+  })
+
 // Peso de una unidad en los promedios: m² útil en deptos; 1 en estacionamientos y bodegas.
 const peso = (r: Registro) => (r.tipo === 'dep' ? r.m2 ?? 0 : 1)
 

@@ -7,6 +7,7 @@ import { bodegaVisible, estacVisible, unidadVisible, type Filtros } from '../dom
 import { NOMBRE_ORIENTACION } from '../dominio/metricas'
 import { fichaBodega, fichaEstacionamiento, fichaUnidad } from './fichas'
 import { enlaceDrive, type CarpetasDrive } from '../drive'
+import { useCLP } from '../ui/Moneda'
 import { ANCHO, ANCHO_ETIQUETA, ALTO, Celda, Hueco, SEPARACION, anchoTramo, margenDivisoria, type EventosFicha } from './Celda'
 import { Bloque } from '../ui/Esqueleto'
 
@@ -101,6 +102,7 @@ function Cabecera({ maxCol, columnas, divisorias }: Pick<Props, 'columnas' | 'di
 
 export function Grilla(p: Props) {
   const { layout, unidades, filtros, eventos, conTipologia, drive } = p
+  const clp = useCLP()
   const celdaEstac = (e: Estacionamiento) => (
     <Celda key={'e' + e.n} n={e.n} categoria={e.categoria} visible={estacVisible(e, filtros)} detalle={conTipologia && e.tandem ? 'T' : undefined} ficha={fichaEstacionamiento(e)} eventos={eventos} enlace={enlaceDrive(drive?.estac, e.n)} />
   )
@@ -143,7 +145,7 @@ export function Grilla(p: Props) {
                 if (!n) return <Hueco key={i} divisoria={div} />
                 if (p.cargando.unidades) return <Bloque key={n} className="shrink-0 rounded-[5px]" style={{ width: ANCHO, height: ALTO, ...margenDivisoria(div) }} />
                 const u = unidades.get(n)
-                return <Celda key={n} n={n} categoria={u?.categoria ?? 'default'} visible={unidadVisible(u, filtros)} detalle={conTipologia ? u?.tipo : undefined} ficha={fichaUnidad(n, u)} eventos={eventos} divisoria={div} enlace={enlaceDrive(drive?.depto, n)} />
+                return <Celda key={n} n={n} categoria={u?.categoria ?? 'default'} visible={unidadVisible(u, filtros, clp)} detalle={conTipologia ? u?.tipo : undefined} ficha={fichaUnidad(n, u, clp)} eventos={eventos} divisoria={div} enlace={enlaceDrive(drive?.depto, n)} />
               })}
               {bodegas.length > 0 && <><Separador />{bodegas.map(celdaBodega)}</>}
             </Fila>

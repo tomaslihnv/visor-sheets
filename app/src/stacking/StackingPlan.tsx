@@ -8,6 +8,7 @@ import { cambiosDeOrientacion, infoColumnas } from '../dominio/encabezados'
 import { metricasDeptos, metricasSimple, proyeccionDelMes } from '../dominio/metricas'
 import { FILTROS_INICIALES, opcionesTipologia, rangoUF, rangoVencimiento, type Filtros } from '../dominio/filtros'
 import { Mensaje } from '../ui/Tarjeta'
+import { useCLP } from '../ui/Moneda'
 import { Grilla } from './Grilla'
 import { Leyenda, type Pestana } from './Leyenda'
 import { PanelFiltros, filtrosActivos } from './PanelFiltros'
@@ -65,6 +66,10 @@ export function StackingPlan({ edificio }: { edificio: Edificio }) {
 
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES)
   const cambiar = (f: Partial<Filtros>) => setFiltros((x) => ({ ...x, ...f }))
+  // El rango de canon/m² está en la moneda del visor: al cambiarla se suelta.
+  const clp = useCLP()
+  const [monedaFiltro, setMonedaFiltro] = useState(clp)
+  if (monedaFiltro !== clp) { setMonedaFiltro(clp); setFiltros((x) => ({ ...x, uf: null })) }
   const [pestanaElegida, setPestana] = useState<Pestana>('unidades')
   // La leyenda sigue al filtro "Tipo de bien", como en el visor anterior.
   const pestana: Pestana = filtros.bien === 'estacionamientos' ? 'estac' : filtros.bien === 'bodegas' ? 'bodegas' : pestanaElegida
@@ -127,7 +132,7 @@ export function StackingPlan({ edificio }: { edificio: Edificio }) {
           <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setConFiltros(false)} />
           <aside className="fixed inset-y-0 right-0 z-50 w-[min(20rem,90vw)] overflow-y-auto bg-white shadow-2xl lg:sticky lg:top-28 lg:z-0 lg:max-h-[calc(100vh-8rem)] lg:w-72 lg:shrink-0 lg:rounded-2xl lg:shadow-sm lg:ring-1 lg:ring-slate-200">
             <PanelFiltros filtros={filtros} cambiar={cambiar} cerrar={() => setConFiltros(false)} tipologias={opcionesTipologia(unidades.values())}
-              rangoVenc={rangoVencimiento(unidades.values())} rangoUF={rangoUF(unidades.values(), filtros)} />
+              rangoVenc={rangoVencimiento(unidades.values())} rangoUF={rangoUF(unidades.values(), filtros, clp)} clp={clp} />
           </aside>
         </>
       )}

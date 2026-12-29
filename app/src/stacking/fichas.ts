@@ -5,14 +5,14 @@ import type { Ficha } from './Tooltip'
 
 export const pesos = (v: number | null) => (v === null ? '—' : '$' + Math.round(v).toLocaleString('es-CL'))
 
-export function fichaUnidad(n: string, u: Unidad | undefined): Ficha {
+export function fichaUnidad(n: string, u: Unidad | undefined, clp = false): Ficha {
   const filas: [string, string][] = [
     ['Titular', u?.titular && u.titular !== '-' ? u.titular : '—'],
     ['Tipología', u?.tipo || '—'],
     ['Orientación', u?.orientacion || '—'],
     ['Canon CLP', pesos(u?.canonCLP ?? null)],
     ['GGCC', pesos(u?.ggccCLP ?? null)],
-    ['Canon UF/m²', u?.canonUFm2 != null ? `${u.canonUFm2.toFixed(2)} UF/m²` : '—'],
+    clp ? ['Canon CLP/m²', u?.canonCLPm2 != null ? `${pesos(u.canonCLPm2)}/m²` : '—'] : ['Canon UF/m²', u?.canonUFm2 != null ? `${u.canonUFm2.toFixed(2)} UF/m²` : '—'],
     ['Sal/arriendo', u?.salarioArriendo != null ? `${u.salarioArriendo.toFixed(1).replace('.', ',')}x` : '—'],
   ]
   if (u?.categoria === 'contrato') filas.push(['Días remanentes', u.diasRemanentes != null ? `${u.diasRemanentes} días` : '—'])

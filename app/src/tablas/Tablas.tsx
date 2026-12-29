@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useCLP } from '../ui/Moneda'
 import type { Edificio, Hoja } from '../edificios'
 import { useHoja, type Fila } from '../datos/hojas'
 import { useUnidades } from '../datos/useUnidades'
@@ -70,6 +71,7 @@ const CAMPOS_HISTORICO = ['Titular', 'Nacionalidad', 'Sexo', 'Edad', 'Salario', 
 // (mismas reglas del visor anterior).
 export function TablaEstatus({ edificio }: { edificio: Edificio }) {
   const { estatus, unidades, conUF } = useUnidades(edificio)
+  const clp = useCLP()
   if (estatus.cargando) return <EsqueletoTabla columnas={12} />
   if ('error' in estatus) return <Mensaje>{estatus.error}</Mensaje>
 
@@ -103,8 +105,11 @@ export function TablaEstatus({ edificio }: { edificio: Edificio }) {
   const calculadas = [
     calc('Ajuste x IPC', (x) => (x.ipc === null ? '—' : `${x.ipc >= 0 ? '+' : ''}${(x.ipc * 100).toFixed(2)}%`), (x) => (x.ipc === null ? undefined : x.ipc >= 0 ? '#065f46' : '#991b1b'), true),
     calc('Canon CLP', (x) => pesos(x.canonCLP), undefined, true),
-    calc('Canon UF', (x) => (x.canonUF === null ? '—' : `${x.canonUF.toFixed(2)} UF`), undefined, true),
-    calc('Canon UF/m²', (x) => (x.canonUFm2 === null ? '—' : `${x.canonUFm2.toFixed(2)} UF/m²`), undefined, true),
+    // En CLP: sin la columna Canon UF (repetiría Canon CLP) y el canon por m² en pesos.
+    ...(clp ? [calc('Canon CLP/m²', (x) => (x.canonCLPm2 === null ? '—' : `${pesos(x.canonCLPm2)}/m²`), undefined, true)] : [
+      calc('Canon UF', (x) => (x.canonUF === null ? '—' : `${x.canonUF.toFixed(2)} UF`), undefined, true),
+      calc('Canon UF/m²', (x) => (x.canonUFm2 === null ? '—' : `${x.canonUFm2.toFixed(2)} UF/m²`), undefined, true),
+    ]),
     calc('Salario/arriendo', (x) => (x.categoria === 'contrato' && x.salarioArriendo !== null ? `${x.salarioArriendo.toFixed(1).replace('.', ',')}x` : '—')),
     calc('Días Remanentes', (x) => (x.categoria === 'contrato' && x.diasRemanentes !== null ? x.diasRemanentes : '—')),
   ]

@@ -23,6 +23,7 @@ export interface Unidad {
   ggccCLP: number | null
   canonUF: number | null
   canonUFm2: number | null
+  canonCLPm2: number | null
   salarioArriendo: number | null
   diasRemanentes: number | null // contratos: días hasta el vencimiento (0 si ya venció)
   diasVacante: number | null // vacantes: días desde el término del último contrato
@@ -115,6 +116,7 @@ export function construirUnidades(filas: Fila[], uf: Record<string, number | nul
       ggccCLP: numero(f[col.ggcc]),
       canonUF,
       canonUFm2: canonUF !== null && util ? canonUF / util : null,
+      canonCLPm2: canonCLP !== null && util ? canonCLP / util : null,
       salarioArriendo: salario !== null && canonCLP ? salario / canonCLP : null,
       diasRemanentes: contrato && termino ? Math.max(0, diasEntre(hoyDia, termino)) : null,
       diasVacante: vacante && termino ? diasEntre(termino, hoyDia) : null,
