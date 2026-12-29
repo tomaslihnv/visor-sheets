@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cifra, conGGCC, enPesos, hitosPorUnidad, indicadores, porUnidad, registros, serieMensual, serieSpot, spotMensual, variaciones } from '../src/tarifas/datos'
+import { cifra, conGGCC, enPesos, hitosPorUnidad, indicadores, mercadoEnPesos, mercadoPorMes, porUnidad, registros, serieMensual, serieMercado, serieSpot, spotMensual, tipologiaMercado, variaciones } from '../src/tarifas/datos'
 
 const fila = (tipo: string, unidad: string, m2: string, mes: string, renta: string, efectiva = renta, inferido = '0', tipologia = '1D+1B') =>
   ({ tipo, unidad, tipologia, m2_util: m2, mes, renta, renta_efectiva: efectiva, inferido })
@@ -173,5 +173,68 @@ describe('tarifas: en pesos', () => {
     expect(p[0].ggcc).toBeCloseTo(2730)
     expect(p[1].renta).toBeCloseTo(16000)
     expect(p[2].renta).toBeNull()
+  })
+})
+
+describe('tarifas: línea de mercado', () => {
+  // Como llega de getValues() + crudo(): números con punto, fechas como aaaa-mm (o texto dd-mm-aaaa).
+  const m = (edificio: string, tipologia: string, mes: string, uf_m2: string, estimado = '0', fecha_dato = '2026-10') =>
+    ({ edificio, comuna: 'x', tipologia, mes, uf_m2, estimado, fecha_dato, n_edificios: '7', n_variantes: '48' })
+  const filas = [
+    m('tm', 'TODAS', '2026-10', '0.445'), m('tm', 'TODAS', '2026-11', '0.445', '1'), m('tm', 'TODAS', '2026-12', '0.445', '1'),
+    m('tm', '1D1B', '2026-10', '0.449'), m('tm', 'EST', '2026-10', '0.455', '0', '19-10-2026'),
+    m('irr', 'TODAS', '2026-10', '0.349'),
+  ]
+
+  it('filtra por edificio y tipología, ordenado por mes', () => {
+    expect(serieMercado(filas, 'tm', '').map((p) => [p.mes, p.valor, p.estimado])).toEqual([['2026-10', 0.445, false], ['2026-11', 0.445, true], ['2026-12', 0.445, true]])
+    expect(serieMercado(filas, 'irr', '').map((p) => p.valor)).toEqual([0.349])
+    expect(serieMercado(filas, 'ech', '')).toEqual([])
+    expect(serieMercado(filas, 'tm', '')[0]).toMatchObject({ fechaDato: '2026-10', nEdificios: 7 })
+    expect(serieMercado(filas, 'tm', 'ESTUDIO')[0].fechaDato).toBe('2026-10') // fecha_dato como texto dd-mm-aaaa
+  })
+
+  it('normaliza las tipologías del visor (nombres reales de _serie: ESTUDIO, 1D+1B, 2D+2B)', () => {
+    expect(tipologiaMercado('')).toBe('TODAS')
+    expect(tipologiaMercado('ESTUDIO')).toBe('EST')
+    expect(tipologiaMercado('1D+1B')).toBe('1D1B')
+    expect(tipologiaMercado('2D+2B')).toBe('2D2B')
+    expect(tipologiaMercado('1D-1B A')).toBe('1D1B')
+    expect(tipologiaMercado('2D-2B M')).toBe('2D2B')
+    expect(tipologiaMercado('2D+1B')).toBe('2D1B')
+    expect(serieMercado(filas, 'tm', '1D+1B').map((p) => p.valor)).toEqual([0.449])
+  })
+
+  it('tipología sin equivalente: sin línea (no usa TODAS)', () => {
+    expect(tipologiaMercado('Penthouse')).toBeNull()
+    expect(serieMercado(filas, 'tm', 'Penthouse')).toEqual([])
+    expect(serieMercado(filas, 'tm', '2D+2B')).toEqual([]) // equivalente existe, pero la planilla no trae esa fila
+  })
+
+  it('une por mes con los visibles, sin agregar meses ni rellenar hacia atrás', () => {
+    const r = mercadoPorMes(['2026-08', '2026-09', '2026-10', '2026-11'], serieMercado(filas, 'tm', ''))
+    expect(r).toEqual([
+      { real: null, estimado: null, union: false },
+      { real: null, estimado: null, union: false },
+      { real: 0.445, estimado: 0.445, union: true },
+      { real: null, estimado: 0.445, union: false },
+    ])
+    expect(r).toHaveLength(4) // 2026-12 no es visible: no se agrega
+  })
+
+  it('separa real y estimado: el punteado parte en el último mes real', () => {
+    const puntos = serieMercado(filas, 'tm', '')
+    const r = mercadoPorMes(['2026-10', '2026-11', '2026-12'], puntos)
+    expect(r.map((x) => x.real)).toEqual([0.445, null, null])
+    expect(r.map((x) => x.estimado)).toEqual([0.445, 0.445, 0.445])
+    expect(r.map((x) => x.union)).toEqual([true, false, false])
+    // un solo mes real sin estimados: sin unión ni punteado
+    expect(mercadoPorMes(['2026-10'], serieMercado(filas, 'irr', ''))).toEqual([{ real: 0.349, estimado: null, union: false }])
+  })
+
+  it('en pesos: cada mes por su UF; un mes sin UF queda fuera', () => {
+    const uf = new Map([['2026-10', 40000], ['2026-11', 40100]])
+    const r = mercadoEnPesos(serieMercado(filas, 'tm', ''), uf)
+    expect(r.map((p) => [p.mes, p.valor])).toEqual([['2026-10', 0.445 * 40000], ['2026-11', 0.445 * 40100]])
   })
 })

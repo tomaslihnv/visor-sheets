@@ -19,6 +19,10 @@ const BASES = {
 }
 // Hojas que se leen de la base histórica y no del Rent Roll.
 const DE_BASE = { serie: '_serie' } // oculta: una fila por unidad y mes (renta, renta efectiva, inferido)
+// Hojas de una planilla única para todos los edificios (cada fila dice de qué edificio es; el visor filtra).
+const UNICAS = {
+  mercado: { id: '16QrMtUiMevKnajOVqq-UJejSLlcn_BAXTsQTg_vxe2U', pestana: '_mercado' }, // Linea Mercado Visor: arriendo publicado por comuna y mes
+}
 
 // Hoja del visor → pestaña. Solo estas se entregan: Pendientes, Datos manuales, etc. no salen.
 const PESTANAS = {
@@ -46,15 +50,16 @@ function doPost(e) {
     if (!correo) return responder({ error: 'Tu sesión expiró. Vuelve a entrar al visor.' })
     if (!DOMINIOS.some((d) => correo.endsWith('@' + d))) return responder({ error: 'Sin acceso a los datos.' })
 
+    const unica = UNICAS[hoja]
     const deBase = hoja in DE_BASE
-    const id = (deBase ? BASES : PLANILLAS)[edificio]
-    const pestana = deBase ? DE_BASE[hoja] : PESTANAS[hoja]
+    const id = !(edificio in PLANILLAS) ? null : unica ? unica.id : (deBase ? BASES : PLANILLAS)[edificio]
+    const pestana = unica ? unica.pestana : deBase ? DE_BASE[hoja] : PESTANAS[hoja]
     if (!id || !pestana) return responder({ error: 'Hoja desconocida.' })
     const hojaCalc = SpreadsheetApp.openById(id).getSheetByName(pestana)
     if (!hojaCalc) return responder({ error: `La planilla no tiene la pestaña "${pestana}".` })
     // Rent Roll: valores tal como se ven (formato chileno), igual que el CSV de "Publicar en la web" que leía el visor.
-    // Base histórica: valores crudos, para no perder decimales de UF/m² (los números viajan con punto decimal).
-    if (deBase) return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getValues()).map((f) => f.map(crudo)) })
+    // Base histórica y planillas únicas: valores crudos, para no perder decimales de UF/m² (los números viajan con punto decimal).
+    if (deBase || unica) return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getValues()).map((f) => f.map(crudo)) })
     return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getDisplayValues()) })
   } catch (err) {
     return responder({ error: 'Error al leer la planilla: ' + (err && err.message ? err.message : err) })
@@ -117,5 +122,11 @@ function probarLectura() {
       const n = h ? sinFilasVaciasAlFinal(h.getDataRange().getValues()).length : 0
       console.log(`${ed} · ${hoja} (base, ${pestana}): ${h ? n + ' filas en ' + (Date.now() - t) + ' ms' : 'NO EXISTE'}`)
     }
+  }
+  for (const [hoja, { id, pestana }] of Object.entries(UNICAS)) {
+    const h = SpreadsheetApp.openById(id).getSheetByName(pestana)
+    const t = Date.now()
+    const n = h ? sinFilasVaciasAlFinal(h.getDataRange().getValues()).length : 0
+    console.log(`todos · ${hoja} (única, ${pestana}): ${h ? n + ' filas en ' + (Date.now() - t) + ' ms' : 'NO EXISTE'}`)
   }
 }

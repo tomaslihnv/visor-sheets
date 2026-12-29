@@ -223,3 +223,57 @@ export function hitosPorUnidad(regs: Registro[], desde: ClaveMes, hasta: ClaveMe
   }
   return out
 }
+
+// ── Línea de mercado ─────────────────────────────────────────────────────────────
+// Pestaña "_mercado" de la planilla única de mercado (la misma para los tres edificios; la entrega apps-script/Codigo.gs):
+// arriendo publicado por m² útil, sin GGCC, en la comuna del edificio. estimado = 1: ese mes no hubo lectura y se
+// repite la última.
+export interface PuntoMercado { mes: ClaveMes; valor: number; estimado: boolean; fechaDato: ClaveMes | null; nEdificios: number | null }
+
+// Tipología del visor → la de la planilla de mercado. Sin filtro: TODAS. ESTUDIO → EST; "1D+1B", "1D-1B A" → 1D1B;
+// "2D-2B M" → 2D2B. Sin equivalente: null (no se dibuja la línea; nunca se reemplaza por TODAS).
+export function tipologiaMercado(t: string): string | null {
+  const s = t.trim()
+  if (!s) return 'TODAS'
+  if (/^est/i.test(s)) return 'EST'
+  const m = /^(\d)\s*D\s*[-+ ]?\s*(\d)\s*B/i.exec(s)
+  return m ? `${m[1]}D${m[2]}B` : null
+}
+
+// "aaaa-mm" (crudo() de una celda fecha) o "dd-mm-aaaa" (texto) → clave de mes.
+const mesDe = (s: string | undefined): ClaveMes | null => {
+  const t = (s ?? '').trim()
+  const a = /^(\d{4})-(\d{2})/.exec(t), b = /^\d{1,2}[-/](\d{1,2})[-/](\d{4})$/.exec(t)
+  return a ? `${a[1]}-${a[2]}` : b ? `${b[2]}-${b[1].padStart(2, '0')}` : null
+}
+
+// Serie de mercado de un edificio y tipología del visor, ordenada por mes. Vacía si la tipología no tiene equivalente.
+export function serieMercado(filas: Fila[], edificio: string, tipologia: string): PuntoMercado[] {
+  const tip = tipologiaMercado(tipologia)
+  if (!tip) return []
+  return filas.flatMap((f) => {
+    const mes = mesDe(f.mes), valor = cifra(f.uf_m2)
+    if ((f.edificio ?? '').trim() !== edificio || (f.tipologia ?? '').trim().toUpperCase() !== tip || !mes || valor === null) return []
+    return [{ mes, valor, estimado: cifra(f.estimado) === 1, fechaDato: mesDe(f.fecha_dato), nEdificios: cifra(f.n_edificios) }]
+  }).sort((a, b) => a.mes.localeCompare(b.mes))
+}
+
+// En pesos: cada mes por la UF de ese mes (la misma de la serie). Un mes sin UF queda fuera.
+export const mercadoEnPesos = (puntos: PuntoMercado[], uf: Map<ClaveMes, number>): PuntoMercado[] =>
+  puntos.flatMap((p) => { const k = uf.get(p.mes); return k ? [{ ...p, valor: p.valor * k }] : [] })
+
+// Valores para el gráfico, uno por mes pedido (solo los meses ya visibles: no agrega meses ni rellena hacia atrás).
+// real: meses con lectura. estimado: meses estimados, más el último real justo antes, para que el punteado parta
+// donde termina la línea continua. union: ese mes de unión (el tooltip no repite el valor).
+export interface MercadoMes { real: number | null; estimado: number | null; union: boolean }
+export function mercadoPorMes(meses: ClaveMes[], puntos: PuntoMercado[]): MercadoMes[] {
+  const de = new Map(puntos.map((p) => [p.mes, p]))
+  return meses.map((mes, i) => {
+    const p = de.get(mes)
+    if (!p) return { real: null, estimado: null, union: false }
+    if (p.estimado) return { real: null, estimado: p.valor, union: false }
+    const sig = de.get(meses[i + 1])
+    const union = !!sig?.estimado
+    return { real: p.valor, estimado: union ? p.valor : null, union }
+  })
+}
