@@ -57,7 +57,8 @@ body { @apply bg-slate-50 text-oscuro antialiased; }
 /* UF ↔ CLP con View Transitions (Moneda.tsx). Tragamonedas: la página vieja sube y se desenfoca y la nueva llega
    desde abajo con rebote; el encabezado queda quieto. La moneda gira sobre su eje (sale la cara vieja, entra la
    nueva con rebote) y el nombre cambia con desenfoque. */
-header { view-transition-name: encabezado; }
+/* Solo el encabezado del visor: las tarjetas también usan <header>, y un nombre repetido anula la transición. */
+.encabezado-visor { view-transition-name: encabezado; }
 .moneda { view-transition-name: moneda; }
 .moneda-nombre { view-transition-name: moneda-nombre; }
 ::view-transition-old(root) { animation: slot-sale 0.35s cubic-bezier(0.5, 0, 1, 0.5) both; }

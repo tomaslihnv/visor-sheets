@@ -89,7 +89,7 @@ export function App({ usuario }: { usuario: User }) {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="encabezado-visor sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-6">
           <span className="hidden text-sm font-bold tracking-widest text-burdeo sm:inline">INSITU</span>
           <nav ref={edificiosNav} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,black_85%,transparent)]">
