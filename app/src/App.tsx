@@ -134,7 +134,12 @@ export function App({ usuario }: { usuario: User }) {
         {pestana === 'estac' && <TablaHoja key={edificio.id} edificio={edificio} hoja="est" />}
         {pestana === 'bodegas' && <TablaHoja key={edificio.id} edificio={edificio} hoja="bod" />}
         {pestana === 'venc' && <TablaHoja key={edificio.id} edificio={edificio} hoja="venc" />}
-        {pestana === 'renovaciones' && <Renovaciones key={edificio.id} edificio={edificio} />}
+        {pestana === 'renovaciones' && (
+          <div key={edificio.id} className="space-y-6">
+            <Renovaciones edificio={edificio} />
+            <GraficoVencimientos edificio={edificio} />
+          </div>
+        )}
         {pestana === 'sal' && <TablaHoja key={edificio.id} edificio={edificio} hoja="sal" />}
         {pestana === 'morosidad' && <Morosidad key={edificio.id} edificio={edificio} />}
         {pestana === 'tarifas' && <Tarifas key={edificio.id} edificio={edificio} />}
