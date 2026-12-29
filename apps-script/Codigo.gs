@@ -36,6 +36,7 @@ const PESTANAS = {
   reparacion: 'Reparación',
   uf: 'UF', // valor diario (SII): la UF de inicio de cada contrato en Renovaciones
   morosidad: '_Morosidad', // oculta: una fila por liquidación de PopEstate (la escribe la sincronización)
+  cierres: '_Cierres', // oculta: estatus de deptos. de cada mes (la escribe guardarCierre, abajo)
 }
 
 const DOMINIOS = ['situ.cl', 'insiturentas.cl']
@@ -55,14 +56,61 @@ function doPost(e) {
     const id = !(edificio in PLANILLAS) ? null : unica ? unica.id : (deBase ? BASES : PLANILLAS)[edificio]
     const pestana = unica ? unica.pestana : deBase ? DE_BASE[hoja] : PESTANAS[hoja]
     if (!id || !pestana) return responder({ error: 'Hoja desconocida.' })
-    const hojaCalc = SpreadsheetApp.openById(id).getSheetByName(pestana)
+    const libro = SpreadsheetApp.openById(id)
+    const hojaCalc = libro.getSheetByName(pestana)
     if (!hojaCalc) return responder({ error: `La planilla no tiene la pestaña "${pestana}".` })
     // Rent Roll: valores tal como se ven (formato chileno), igual que el CSV de "Publicar en la web" que leía el visor.
     // Base histórica y planillas únicas: valores crudos, para no perder decimales de UF/m² (los números viajan con punto decimal).
     if (deBase || unica) return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getValues()).map((f) => f.map(crudo)) })
-    return responder({ filas: sinFilasVaciasAlFinal(hojaCalc.getDataRange().getDisplayValues()) })
+    const filas = sinFilasVaciasAlFinal(hojaCalc.getDataRange().getDisplayValues())
+    if (hoja === 'estatus') try { guardarCierre(libro, edificio, filas) } catch (err) { console.warn('guardarCierre: ' + err) }
+    return responder({ filas })
   } catch (err) {
     return responder({ error: 'Error al leer la planilla: ' + (err && err.message ? err.message : err) })
+  }
+}
+
+// Foto mensual de ocupación (Tarifas → Detalle de tarifas actuales → Cierres netos): cada vez que el visor lee EA se
+// guarda el estatus de deptos. del mes en curso en la pestaña oculta _Cierres del Rent Roll (una fila por mes, que se
+// sobrescribe). La última lectura del mes queda como su cierre. A lo más una escritura por edificio cada hora.
+// Mismas reglas que el cuadro "Estatus actual" del visor (app/src/tarifas/foto.ts): piloto = Destino "P",
+// contrato = Estatus 1, otro = Destino "RC" sin contrato.
+// ponytail: depende de que alguien abra el visor cerca de fin de mes; si falta, un activador diario que llame esto.
+function guardarCierre(libro, edificio, filas) {
+  const cache = CacheService.getScriptCache(), clave = 'cierre_' + edificio
+  if (cache.get(clave) || filas.length < 2) return
+  const h = filas[0].map((x) => String(x).trim())
+  const [iU, iT, iD, iE] = ['Unidad', 'Tipo', 'Destino', 'Estatus'].map((n) => h.indexOf(n))
+  if ([iU, iT, iD, iE].some((i) => i < 0)) return
+  let total = 0, pilotos = 0, contratos = 0, otro = 0
+  for (const f of filas.slice(1)) {
+    if (!String(f[iU]).trim() || !String(f[iT]).trim()) continue
+    const d = String(f[iD]).trim().replace('−', '-'), e = String(f[iE]).trim()
+    total++
+    if (d === 'P') pilotos++
+    if (e === '1') contratos++
+    else if (d === 'RC') otro++
+  }
+  if (!total) return
+  const lock = LockService.getScriptLock()
+  if (!lock.tryLock(5000)) return
+  try {
+    let hoja = libro.getSheetByName('_Cierres')
+    if (!hoja) {
+      hoja = libro.insertSheet('_Cierres', libro.getNumSheets())
+      hoja.getRange('A:A').setNumberFormat('@') // el mes como texto 'aaaa-mm', no como fecha
+      hoja.appendRow(['Mes', 'Total', 'Pilotos', 'Contratos', 'Otro', 'Actualizado'])
+      hoja.hideSheet()
+    }
+    const ahora = new Date(), mes = Utilities.formatDate(ahora, 'America/Santiago', 'yyyy-MM')
+    const fila = [mes, total, pilotos, contratos, otro, Utilities.formatDate(ahora, 'America/Santiago', 'yyyy-MM-dd HH:mm')]
+    const meses = hoja.getRange(1, 1, hoja.getLastRow(), 1).getDisplayValues().map((r) => r[0])
+    const i = meses.indexOf(mes)
+    if (i > 0) hoja.getRange(i + 1, 1, 1, fila.length).setValues([fila])
+    else hoja.appendRow(fila)
+    cache.put(clave, '1', 3600)
+  } finally {
+    lock.releaseLock()
   }
 }
 

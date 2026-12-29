@@ -10,7 +10,8 @@ import { construirBodegas, construirEstacionamientos } from '../dominio/subterra
 import { Datos, Mensaje, Tarjeta } from '../ui/Tarjeta'
 import { Bloque } from '../ui/Esqueleto'
 import { fechaAPI, valorUF } from '../datos/uf'
-import { canonActual, estatusActual, mesesDesde, ufDelDia, unidadesFoto, velocidadOcupacion, type Tripleta } from './foto'
+import { registros } from './datos'
+import { canonActual, cierresNetos, estatusActual, mesesDesde, ufDelDia, unidadesFoto, velocidadOcupacion, type Tripleta } from './foto'
 
 const n = (v: number | null, d = 0) => (v === null ? '—' : v.toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d }))
 const pct = (v: number | null) => (v === null ? '—' : `${n(v * 100, 1)}%`)
@@ -54,6 +55,7 @@ const RELLENO = ['a', 'b', 'c']
 
 export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { edificio: Edificio; inicio: ClaveMes | null; cargandoInicio: boolean; encabezado: ReactNode }) {
   const ea = useHoja(edificio, 'estatus'), est = useHoja(edificio, 'est'), bod = useHoja(edificio, 'bod'), hojaUF = useHoja(edificio, 'uf')
+  const serie = useHoja(edificio, 'serie'), fotos = useHoja(edificio, 'cierres')
   const us = useMemo(() => unidadesFoto('datos' in ea ? ea.datos : []), [ea])
   const estac = useMemo(() => construirEstacionamientos('datos' in est ? est.datos : []), [est])
   const bodegas = useMemo(() => construirBodegas('datos' in bod ? bod.datos : []), [bod])
@@ -70,6 +72,11 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
   const estatus = useMemo(() => estatusActual(us, estac, bodegas), [us, estac, bodegas])
   const canon = useMemo(() => canonActual(us, estac, bodegas, ufCalc), [us, estac, bodegas, ufCalc])
   const velocidad = useMemo(() => velocidadOcupacion(us, meses, ufCalc), [us, meses, ufCalc])
+  // Cierres netos: si _Cierres no existe todavía (error), todo sale de la base histórica.
+  const pilotosHoy = useMemo(() => us.filter((u) => u.categoria === 'piloto').map((u) => u.unidad), [us])
+  const regs = useMemo(() => registros('datos' in serie ? serie.datos : []), [serie])
+  const cierres = useMemo(() => cierresNetos('datos' in fotos ? fotos.datos : [], regs, pilotosHoy), [fotos, regs, pilotosHoy])
+  const cierresPend = ea.cargando || serie.cargando || fotos.cargando
   const vivienda = (nombre: string) => !['Estacionamientos', 'Bodegas'].includes(nombre)
 
   if ('error' in ea) return <Tarjeta titulo="Detalle de tarifas actuales" encabezado={encabezado}><Mensaje>No se pudo leer EA: {ea.error}</Mensaje></Tarjeta>
@@ -90,6 +97,22 @@ export function FotoActual({ edificio, inicio, cargandoInicio, encabezado }: { e
 
   const cuerpo = (
     <div className="space-y-8">
+      <div>
+        <Cuadro>
+          <thead>
+            <Titulo texto="Evolución cierres netos (deptos.)" columnas={13} />
+            <Encabezados nombres={['Mes', ...cierres.map((c) => etiquetaMes(c.mes))]} />
+          </thead>
+          <tbody>
+            <tr className="border-b border-slate-100">
+              <td className={`${celda} ${primera} bg-white`}>Ocupación neta</td>
+              {cierres.map((c) => <td key={c.mes} className={`${celda} ${c.estimado ? 'italic text-gris' : ''}`}>{cierresPend ? P : pct(c.neta)}</td>)}
+            </tr>
+          </tbody>
+        </Cuadro>
+        {!cierresPend && cierres.some((c) => c.estimado && c.neta !== null) && <p className="mt-1 px-2 text-xs text-gris">En cursiva: estimado con la base histórica y los pilotos de hoy.</p>}
+      </div>
+
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Cuadro>
           <thead>
