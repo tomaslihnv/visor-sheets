@@ -3,6 +3,7 @@
 import type { Fila } from '../datos/hojas'
 import { texto } from '../datos/columnas'
 import { categoriaUnidad } from '../dominio/categorias'
+import { claveDeFecha, mesActual } from '../datos/fechas'
 
 // Contrato vigente: Estatus 1 y Destino "-" (no piloto ni renta corta).
 const esContrato = (f: Fila) => categoriaUnidad(f['Destino'], f['Estatus']) === 'contrato'
@@ -140,24 +141,34 @@ export function sexoResidentes(ea: Fila[]): Barra[] {
 }
 
 // ── Arriendos vs. stock por tipología ──
-// Inicio de arriendo de cada edificio: la velocidad de renta es firmas vigentes / meses desde ese mes.
+// Firmas = arriendos brutos: contratos vigentes (EA) + los que ya se fueron (SAL, salidas hasta este mes; una salida
+// con fecha futura sigue vigente). Cuadra con la suma de "Nuevos arriendos reales" de Evolución.
+// Velocidad de renta = firmas brutas / meses desde el inicio de arriendo. Ocupación = vigentes / stock.
 export const INICIO_ARRIENDO: Record<string, [number, number]> = { ech: [2023, 12], irr: [2024, 2], tm: [2026, 11] } // TM partió el 31-10-2026: se cuenta desde noviembre
-export interface FilaStock { tipo: string; stock: number; firmas: number; ocupacion: number | null; velocidad: number | null }
-export function stockPorTipologia(ea: Fila[], edificio: string, hoy = new Date()): { filas: FilaStock[]; total: FilaStock; meses: number } {
-  const stock: Record<string, number> = {}, firmas: Record<string, number> = {}
+export interface FilaStock { tipo: string; stock: number; firmas: number; vigentes: number; ocupacion: number | null; velocidad: number | null }
+export function stockPorTipologia(ea: Fila[], sal: Fila[], edificio: string, hoy = new Date()): { filas: FilaStock[]; total: FilaStock; meses: number } {
+  const stock: Record<string, number> = {}, vigentes: Record<string, number> = {}, salidas: Record<string, number> = {}
+  const tipoDe = new Map<string, string>()
   for (const f of ea) {
     const t = texto(f['Tipo'])
     if (!t) continue
+    tipoDe.set(texto(f['Unidad']).toUpperCase(), t)
     stock[t] = (stock[t] ?? 0) + 1
-    if (texto(f['Estatus']) === '1') firmas[t] = (firmas[t] ?? 0) + 1
+    if (texto(f['Estatus']) === '1') vigentes[t] = (vigentes[t] ?? 0) + 1
+  }
+  for (const f of sal) {
+    const mes = claveDeFecha(f['Fecha'] ?? '')
+    if (!mes || mes > mesActual(hoy)) continue
+    const t = tipoDe.get(texto(valor(f, 'Depto.', 'Depto')).toUpperCase()) || texto(f['Tipología'])
+    if (t) salidas[t] = (salidas[t] ?? 0) + 1
   }
   const [a, m] = INICIO_ARRIENDO[edificio] ?? [hoy.getFullYear(), hoy.getMonth() + 1]
   const meses = Math.max(1, hoy.getFullYear() * 12 + hoy.getMonth() + 1 - (a * 12 + m) + 1)
-  const fila = (tipo: string, s: number, fi: number): FilaStock =>
-    ({ tipo, stock: s, firmas: fi, ocupacion: s > 0 ? (fi / s) * 100 : null, velocidad: fi > 0 ? fi / meses : null })
-  const filas = Object.keys(stock).sort().map((t) => fila(t, stock[t], firmas[t] ?? 0))
-  const suma = (k: 'stock' | 'firmas') => filas.reduce((s, f) => s + f[k], 0)
-  return { filas, total: fila('Total', suma('stock'), suma('firmas')), meses }
+  const fila = (tipo: string, s: number, v: number, fi: number): FilaStock =>
+    ({ tipo, stock: s, firmas: fi, vigentes: v, ocupacion: s > 0 ? (v / s) * 100 : null, velocidad: fi > 0 ? fi / meses : null })
+  const filas = Object.keys(stock).sort(ordenTipos).map((t) => fila(t, stock[t], vigentes[t] ?? 0, (vigentes[t] ?? 0) + (salidas[t] ?? 0)))
+  const suma = (k: 'stock' | 'firmas' | 'vigentes') => filas.reduce((s, f) => s + f[k], 0)
+  return { filas, total: fila('Total', suma('stock'), suma('vigentes'), suma('firmas')), meses }
 }
 
 export const ordenTipos = (a: string, b: string) => Number(b === 'S') - Number(a === 'S') || a.localeCompare(b)
