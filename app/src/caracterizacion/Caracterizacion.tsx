@@ -10,7 +10,7 @@ import { Bloque } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
 import { esMovil } from '../ui/movil'
-import { composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, salarioPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
+import { bodegaPorTipo, composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, salarioPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -21,7 +21,7 @@ const coma = (v: number, d = 1) => v.toFixed(d).replace('.', ',')
 
 export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const { estatus, unidades } = useUnidades(edificio)
-  const contratos = useHoja(edificio, 'contratos')
+  const contratos = useHoja(edificio, 'contratos'), salidas = useHoja(edificio, 'sal')
   const ea = useMemo(() => ('datos' in estatus ? estatus.datos : []), [estatus])
   const filasC = useMemo(() => ('datos' in contratos ? contratos.datos : []), [contratos])
   const est = { cargando: estatus.cargando, error: 'error' in estatus ? estatus.error : undefined }
@@ -31,12 +31,13 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const ocupacion = useMemo(() => ocupacionResidentes(filasC), [filasC])
   const sexo = useMemo(() => sexoResidentes(ea), [ea])
   const edad = useMemo(() => edadPorTipologia(ea), [ea])
-  const stock = useMemo(() => stockPorTipologia(ea, edificio.id), [ea, edificio.id])
+  const stock = useMemo(() => stockPorTipologia(ea, 'datos' in salidas ? salidas.datos : [], edificio.id), [ea, salidas, edificio.id])
   const vigentes = useMemo(() => [...unidades.values()].filter((u) => u.categoria === 'contrato'), [unidades])
   const kpi = useMemo(() => indicadores(ea, filasC, vigentes.map((u) => u.salarioArriendo)), [ea, filasC, vigentes])
   const porTipo = useMemo(() => salarioArriendoPorTipo(vigentes), [vigentes])
   const salarios = useMemo(() => salarioPorTipo(vigentes), [vigentes])
   const estacTipos = useMemo(() => estacPorTipo(ea), [ea])
+  const bodTipos = useMemo(() => bodegaPorTipo(ea), [ea])
   const paises = useMemo(() => nacionalidades(ea), [ea])
   const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
 
@@ -95,6 +96,17 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
                 <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
               </div>
             </Seccion>
+            {bodTipos.length > 0 && (
+              <Seccion icono={CAJA} titulo="Bodegas" nota={`${kpi.contratos} contratos`}>
+                <h4 className="mb-2 text-xs text-gris">Con bodega, por tipología</h4>
+                <div className={`grid gap-2 ${columnas(bodTipos.length)}`}>
+                  {bodTipos.map((t) => {
+                    const total = t.tipo === 'Total edificio'
+                    return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
+                  })}
+                </div>
+              </Seccion>
+            )}
             <Seccion icono={BANDERA} titulo="Nacionalidad">
               <Nacionalidades paises={paises} />
             </Seccion>
@@ -126,12 +138,11 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
       </Tarjeta>
 
       <Tarjeta exportable titulo="Arriendos vs stock total" subtitulo={`Neto de pilotos · velocidad sobre ${stock.meses} meses de arriendo`}>
-        {estatus.cargando ? <EsqueletoStock /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
+        {estatus.cargando || salidas.cargando ? <EsqueletoStock /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
-                <th className="py-2">Tipología</th><th className="text-right">Stock</th><th className="text-right">Firmas</th>
-                <th className="text-right">% Ocup. neta</th><th className="text-right">Vel. renta</th>
+                {COLS_STOCK.map((c, i) => <th key={c} className={i ? 'text-right' : 'py-2'} title={c === 'Firmas' ? 'Arriendos brutos: vigentes + los que se fueron' : undefined}>{c}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -140,6 +151,7 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
                   <td className="py-2">{f.tipo}</td>
                   <td className="text-right">{f.stock}</td>
                   <td className="text-right">{f.firmas}</td>
+                  <td className="text-right">{f.vigentes}</td>
                   <td className="text-right">{f.ocupacion !== null ? `${coma(f.ocupacion)}%` : '—'}</td>
                   <td className="text-right">{f.velocidad !== null ? `${coma(f.velocidad)}/mes` : '—'}</td>
                 </tr>
@@ -188,20 +200,20 @@ function EsqueletoSecciones() {
     </div>
   )
 }
+const COLS_STOCK = ['Tipología', 'Stock', 'Firmas', 'Vigentes', '% Ocup.', 'Vel. renta']
 function EsqueletoStock() {
   return (
     <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3" role="status" aria-label="Cargando stock">
       <thead>
         <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
-          <th className="py-2">Tipología</th><th className="text-right">Stock</th><th className="text-right">Firmas</th>
-          <th className="text-right">% Ocup. neta</th><th className="text-right">Vel. renta</th>
+          {COLS_STOCK.map((c, i) => <th key={c} className={i ? 'text-right' : 'py-2'} title={c === 'Firmas' ? 'Arriendos brutos: vigentes + los que se fueron' : undefined}>{c}</th>)}
         </tr>
       </thead>
       <tbody>
         {Array.from({ length: 4 }, (_, r) => (
           <tr key={r} className={r === 3 ? 'border-t-2 border-slate-300' : 'border-b border-slate-100'}>
             <td className="py-2.5">{r === 3 ? <span className="font-bold">Total</span> : <Bloque className="h-3 w-14" />}</td>
-            {Array.from({ length: 4 }, (_, i) => <td key={i}><Bloque className="ml-auto h-3 w-10" /></td>)}
+            {Array.from({ length: COLS_STOCK.length - 1 }, (_, i) => <td key={i}><Bloque className="ml-auto h-3 w-10" /></td>)}
           </tr>
         ))}
       </tbody>
@@ -288,6 +300,7 @@ const svg = (hijos: ReactNode) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">{hijos}</svg>
 )
 const AUTO = svg(<><rect x="1" y="11" width="22" height="9" rx="2" /><path d="M5 11L7 6h10l2 5" /><circle cx="7" cy="20" r="2" /><circle cx="17" cy="20" r="2" /></>)
+const CAJA = svg(<><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" /><path d="M3 8l9 5 9-5M12 13v8" /></>)
 const PATA = svg(<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><circle cx="4" cy="8" r="2" /><path d="M9 10a5 5 0 0 1 6 0l3 6.5a2 2 0 0 1-2 3H8a2 2 0 0 1-2-3L9 10z" /></>)
 const PERSONAS = svg(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>)
 const BILLETE = svg(<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></>)
