@@ -1,5 +1,5 @@
 // Pestaña "Caracterización": perfil de los residentes con contrato vigente (mismo contenido del visor anterior).
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Bar, BarChart, Cell, LabelList, Legend, Pie, PieChart, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Edificio } from '../edificios'
 import { useHoja } from '../datos/hojas'
@@ -10,7 +10,7 @@ import { Bloque } from '../ui/Esqueleto'
 import { ejeX, ejeY, leyendaArriba, nombreLeyenda } from '../ui/graficos'
 import { Cuerpo } from '../indicadores/evolucion/Graficos'
 import { esMovil } from '../ui/movil'
-import { bodegaPorTipo, composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, salarioPorTipo, sexoResidentes, stockPorTipologia, ordenTipos, type Barra, type EstacTipo, type Nacionalidad, type PorTipo } from './datos'
+import { bodegaPorTipo, composicionHogar, edadPorTipologia, estacPorTipo, indicadores, nacionalidades, ocupacionResidentes, personasPorTipo, salarioArriendoPorTipo, salarioPorTipo, sexoResidentes, stockPorTipologia, type Barra, type Nacionalidad, type PorTipo } from './datos'
 
 const GRANATE = '#7c2d3e', SLATE = '#3d5a73', GRIS = '#9fb3c8'
 const PALETA_TIPOS = [GRANATE, SLATE, GRIS, '#2d6a4f', '#6d28d9', '#9a3412']
@@ -40,31 +40,9 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
   const bodTipos = useMemo(() => bodegaPorTipo(ea), [ea])
   const paises = useMemo(() => nacionalidades(ea), [ea])
   const personas = useMemo(() => personasPorTipo(filasC, ea), [filasC, ea])
-  const porTipologia = useMemo(() => tablaTipologia(personas, salarios, porTipo, estacTipos, bodTipos), [personas, salarios, porTipo, estacTipos, bodTipos])
-  const cargandoPerfil = estatus.cargando || contratos.cargando
 
   return (
     <div className="grid gap-6 xl:grid-cols-3">
-      <div className="xl:col-span-3">
-      <Tarjeta exportable titulo="Caracterización">
-        {cargandoPerfil ? <EsqueletoFranja /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
-          <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-              <Dato etiqueta="Contratos" valor={String(kpi.contratos)} />
-              <Dato etiqueta="Personas por hogar" valor={total(personas, (v) => coma(v))} />
-              <Dato etiqueta="Salario (MM$)" valor={total(salarios, (v) => coma(v / 1e6, 2))} />
-              <Dato etiqueta="Salario / arriendo" valor={total(porTipo, (v) => `${coma(v)}x`)} destacado />
-              <Dato etiqueta="Con estacionamiento" valor={pctTotal(estacTipos)} />
-              <Dato etiqueta="Con bodega" valor={pctTotal(bodTipos)} />
-              <Dato etiqueta="Chilenos" valor={`${kpi.pctChilenos}%`} />
-              <Dato etiqueta="Con mascota" valor={kpi.pctMascota !== null ? `${kpi.pctMascota}%` : '—'} />
-            </div>
-            <LineaNacionalidades paises={paises} />
-          </>
-        )}
-      </Tarjeta>
-      </div>
-
       <Tarjeta exportable titulo="Composición del hogar">
         <Cuerpo {...est} forma="barrasH" vacio={!hogar.length && 'Sin datos de composición en la columna Descripción.'}>
           <BarChart data={hogar} layout="vertical" margin={{ top: 4, right: 64, bottom: 4, left: 8 }}>
@@ -86,10 +64,59 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
         </Cuerpo>
       </Tarjeta>
 
-      <Tarjeta exportable titulo="Residentes por sexo">
-        <Cuerpo {...est} forma="dona" vacio={!sexo.some((b) => b.n) && 'Sin datos en la columna Sexo.'}>
-          {dona({ datos: sexo, colores: [SLATE, GRANATE, GRIS], leyenda: (b) => `${b.nombre} (${b.n})`, minimo: 0 })}
-        </Cuerpo>
+      <Tarjeta exportable titulo="Caracterización">
+        {estatus.cargando || contratos.cargando ? <EsqueletoSecciones /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
+          <div className="divide-y divide-slate-100">
+            <Seccion icono={PERSONAS} titulo="Personas por hogar">
+              <PorTipologia filas={personas} cifra={(v) => coma(v)} />
+            </Seccion>
+            <Seccion icono={BILLETE} titulo="Salario (MM$)">
+              <PorTipologia filas={salarios} cifra={(v) => coma(v / 1e6, 2)} />
+            </Seccion>
+            <Seccion icono={BILLETE} titulo="Salario / arriendo">
+              <PorTipologia filas={porTipo} cifra={(v) => `${coma(v)}x`} />
+            </Seccion>
+            <Seccion icono={AUTO} titulo="Estacionamientos" nota={`${kpi.contratos} contratos`}>
+              {estacTipos.length > 0 && (
+                <>
+                  <h4 className="mb-2 text-xs text-gris">Con estacionamiento, por tipología</h4>
+                  <div className={`grid gap-2 ${columnas(estacTipos.length)}`}>
+                    {estacTipos.map((t) => {
+                      const total = t.tipo === 'Total edificio'
+                      return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
+                    })}
+                  </div>
+                  <h4 className="mt-4 mb-2 text-xs text-gris">Por número de estacionamientos</h4>
+                </>
+              )}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Dato etiqueta="Sin estac." valor={`${kpi.pctEstac0}%`} />
+                <Dato etiqueta="1 estac." valor={`${kpi.pctEstac1}%`} />
+                <Dato etiqueta="2+ estac." valor={`${kpi.pctEstac2}%`} />
+                <Dato etiqueta="Estac. por contrato" valor={kpi.estacPorDepto !== null ? `${Math.round(kpi.estacPorDepto * 100)}%` : '—'} destacado />
+              </div>
+            </Seccion>
+            {bodTipos.length > 0 && (
+              <Seccion icono={CAJA} titulo="Bodegas" nota={`${kpi.contratos} contratos`}>
+                <h4 className="mb-2 text-xs text-gris">Con bodega, por tipología</h4>
+                <div className={`grid gap-2 ${columnas(bodTipos.length)}`}>
+                  {bodTipos.map((t) => {
+                    const total = t.tipo === 'Total edificio'
+                    return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={`${t.pct}%`} detalle={`${t.con} de ${t.contratos}`} destacado={total} />
+                  })}
+                </div>
+              </Seccion>
+            )}
+            <Seccion icono={BANDERA} titulo="Nacionalidad">
+              <Nacionalidades paises={paises} />
+            </Seccion>
+            <Seccion icono={PATA} titulo="Mascota">
+              <p className="text-sm text-gris">
+                {kpi.pctMascota !== null ? <><span className="text-2xl font-bold text-[#2d3334]">{kpi.pctMascota}%</span> de los contratos tiene mascota</> : 'Sin datos de mascotas'}
+              </p>
+            </Seccion>
+          </div>
+        )}
       </Tarjeta>
 
       <Tarjeta exportable titulo="Residente por grupo etario y tipología">
@@ -104,13 +131,14 @@ export function Caracterizacion({ edificio }: { edificio: Edificio }) {
         </Cuerpo>
       </Tarjeta>
 
-
-      <Tarjeta exportable titulo="Por tipología">
-        {cargandoPerfil ? <EsqueletoTabla columnas={COLS_TIPO} /> : est.error ? <Mensaje>{est.error}</Mensaje> : <TablaTipologia filas={porTipologia} />}
+      <Tarjeta exportable titulo="Residentes por sexo">
+        <Cuerpo {...est} forma="dona" vacio={!sexo.some((b) => b.n) && 'Sin datos en la columna Sexo.'}>
+          {dona({ datos: sexo, colores: [SLATE, GRANATE, GRIS], leyenda: (b) => `${b.nombre} (${b.n})`, minimo: 0 })}
+        </Cuerpo>
       </Tarjeta>
 
       <Tarjeta exportable titulo="Arriendos vs stock total" subtitulo={`Neto de pilotos · velocidad sobre ${stock.meses} meses de arriendo`}>
-        {estatus.cargando || salidas.cargando ? <EsqueletoTabla columnas={COLS_STOCK} /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
+        {estatus.cargando || salidas.cargando ? <EsqueletoStock /> : est.error ? <Mensaje>{est.error}</Mensaje> : (
           <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
@@ -154,80 +182,55 @@ function dona({ datos, colores, leyenda, minimo }: { datos: Barra[]; colores: st
   )
 }
 
-// Esqueletos con la forma final: la franja de 8 cifras y una tabla con sus encabezados y 4 filas (la última, Total).
-function EsqueletoFranja() {
+// Un bloque de la tarjeta: encabezado chico (ícono, título y nota a la derecha) y su contenido.
+// Esqueletos con la forma final: secciones con su título y cuatro datos; y la tabla de stock con sus encabezados.
+function EsqueletoSecciones() {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8" role="status" aria-label="Cargando caracterización">
-      {Array.from({ length: 8 }, (_, j) => <div key={j} className="rounded-lg bg-slate-50 px-2.5 py-2 sm:px-3"><Bloque className="h-3 w-16" /><Bloque className="mt-1.5 h-6 w-12" /></div>)}
+    <div className="divide-y divide-slate-100" role="status" aria-label="Cargando caracterización">
+      {[PERSONAS, BILLETE, BILLETE, AUTO].map((icono, i) => (
+        <section key={i} className="py-4 first:pt-0">
+          <header className="mb-3 flex items-center gap-2 text-gris"><span className="h-4 w-4 shrink-0 opacity-40">{icono}</span><Bloque className="h-3 w-28" /></header>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {Array.from({ length: 4 }, (_, j) => (
+              <div key={j} className="rounded-lg bg-slate-50 px-2.5 py-2 sm:px-3"><Bloque className="h-3 w-8" /><Bloque className="mt-1.5 h-6 w-12" /><Bloque className="mt-1.5 h-2.5 w-16" /></div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   )
 }
-function EsqueletoTabla({ columnas }: { columnas: string[] }) {
+const COLS_STOCK = ['Tipología', 'Stock', 'Firmas', 'Vigentes', '% Ocup.', 'Vel. renta']
+function EsqueletoStock() {
   return (
-    <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3" role="status" aria-label="Cargando tabla">
+    <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3" role="status" aria-label="Cargando stock">
       <thead>
         <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
-          {columnas.map((c, i) => <th key={c} className={i ? 'text-right' : 'py-2'}>{c}</th>)}
+          {COLS_STOCK.map((c, i) => <th key={c} className={i ? 'text-right' : 'py-2'} title={c === 'Firmas' ? 'Arriendos brutos: vigentes + los que se fueron' : undefined}>{c}</th>)}
         </tr>
       </thead>
       <tbody>
         {Array.from({ length: 4 }, (_, r) => (
           <tr key={r} className={r === 3 ? 'border-t-2 border-slate-300' : 'border-b border-slate-100'}>
             <td className="py-2.5">{r === 3 ? <span className="font-bold">Total</span> : <Bloque className="h-3 w-14" />}</td>
-            {columnas.slice(1).map((c) => <td key={c}><Bloque className="ml-auto h-3 w-10" /></td>)}
+            {Array.from({ length: COLS_STOCK.length - 1 }, (_, i) => <td key={i}><Bloque className="ml-auto h-3 w-10" /></td>)}
           </tr>
         ))}
       </tbody>
     </table>
   )
 }
-const COLS_STOCK = ['Tipología', 'Stock', 'Firmas', 'Vigentes', '% Ocup.', 'Vel. renta']
-const COLS_TIPO = ['Tipología', 'Pers./hogar', 'Salario MM$', 'Sal./arriendo', '% estac.', '% bodega']
 
-// Una fila por tipología (y el total) con los promedios de la franja; la mediana va en el tooltip de cada cifra.
-interface FilaTipologia { tipo: string; personas?: PorTipo; salario?: PorTipo; ratio?: PorTipo; estac?: EstacTipo; bodega?: EstacTipo }
-function tablaTipologia(personas: PorTipo[], salarios: PorTipo[], ratios: PorTipo[], estac: EstacTipo[], bodegas: EstacTipo[]): FilaTipologia[] {
-  const tipos = [...new Set([personas, salarios, ratios, estac, bodegas].flatMap((l) => l.map((x) => x.tipo)))]
-    .filter((t) => t !== 'Total edificio').sort(ordenTipos)
-  const de = <T extends { tipo: string }>(l: T[], t: string) => l.find((x) => x.tipo === t)
-  return [...tipos, 'Total edificio'].map((t) => ({ tipo: t, personas: de(personas, t), salario: de(salarios, t), ratio: de(ratios, t), estac: de(estac, t), bodega: de(bodegas, t) }))
-}
-function TablaTipologia({ filas }: { filas: FilaTipologia[] }) {
-  const prom = (p: PorTipo | undefined, f: (v: number) => string) => <td className="text-right tabular-nums" title={p ? `mediana = ${f(p.mediana)}` : undefined}>{p ? f(p.promedio) : '—'}</td>
-  const pct = (e: EstacTipo | undefined) => <td className="text-right tabular-nums" title={e ? `${e.con} de ${e.contratos}` : undefined}>{e ? `${e.pct}%` : '—'}</td>
+function Seccion({ icono, titulo, nota, children }: { icono: ReactNode; titulo: string; nota?: string; children: ReactNode }) {
   return (
-    <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:pl-3">
-      <thead>
-        <tr className="border-b border-slate-200 text-left text-xs uppercase text-gris">
-          {COLS_TIPO.map((c, i) => <th key={c} className={i ? 'text-right' : 'py-2'}>{c}</th>)}
-        </tr>
-      </thead>
-      <tbody>
-        {filas.map((f) => (
-          <tr key={f.tipo} className={f.tipo === 'Total edificio' ? 'border-t-2 border-slate-300 font-bold' : 'border-b border-slate-100'}>
-            <td className="py-2">{f.tipo === 'Total edificio' ? 'Total' : f.tipo}</td>
-            {prom(f.personas, (v) => coma(v))}{prom(f.salario, (v) => coma(v / 1e6, 2))}{prom(f.ratio, (v) => `${coma(v)}x`)}
-            {pct(f.estac)}{pct(f.bodega)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-const total = (l: PorTipo[], f: (v: number) => string) => { const t = l.find((x) => x.tipo === 'Total edificio'); return t ? f(t.promedio) : '—' }
-const pctTotal = (l: EstacTipo[]) => { const t = l.find((x) => x.tipo === 'Total edificio'); return t ? `${t.pct}%` : '—' }
-
-// Nacionalidades en una línea bajo la franja: las 6 principales con bandera.
-function LineaNacionalidades({ paises }: { paises: Nacionalidad[] }) {
-  if (!paises.length) return null
-  return (
-    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-gris">
-      {paises.slice(0, 6).map((p) => (
-        <li key={p.pais} className="flex items-center gap-1.5 whitespace-nowrap">
-          <Bandera codigo={p.codigo} /><span>{p.pais}</span><span className="font-semibold text-oscuro tabular-nums">{porcentaje(p)}</span>
-        </li>
-      ))}
-    </ul>
+    <section className="py-4 first:pt-0 last:pb-0">
+      <header className="mb-3 flex items-center gap-2 text-gris">
+        <span className="h-4 w-4 shrink-0">{icono}</span>
+        <h3 className="text-xs font-semibold tracking-wide uppercase">{titulo}</h3>
+        {nota && <span className="ml-auto text-xs">{nota}</span>}
+      </header>
+      {children}
+    </section>
   )
 }
 
@@ -242,10 +245,63 @@ function Dato({ etiqueta, valor, detalle, destacado }: { etiqueta: string; valor
   )
 }
 
-const Bandera = ({ codigo }: { codigo: string | null }) => {
-  const tam = 'h-3.5 w-5'
+// Columnas de las filas de datos: hasta 3 en una línea; 4 o más, de a 2 en el teléfono (de 4 no caben las cifras).
+const columnas = (n: number) => (n <= 3 ? ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][n] : n === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-5')
+
+// Una columna por tipología y el total del edificio al final, destacado: el promedio grande y la mediana abajo.
+function PorTipologia({ filas, cifra }: { filas: PorTipo[]; cifra: (v: number) => string }) {
+  if (!filas.length) return <p className="text-sm text-gris">Sin datos.</p>
+  return (
+    <div className={`grid gap-2 ${columnas(filas.length)}`}>
+      {filas.map((t) => {
+        const total = t.tipo === 'Total edificio'
+        return <Dato key={t.tipo} etiqueta={total ? 'Total' : t.tipo} valor={cifra(t.promedio)} detalle={`mediana = ${cifra(t.mediana)}`} destacado={total} />
+      })}
+    </div>
+  )
+}
+
+// Nacionalidades de mayor a menor: la principal grande y el resto como lista con bandera.
+const Bandera = ({ codigo, grande }: { codigo: string | null; grande?: boolean }) => {
+  const tam = grande ? 'h-6 w-9' : 'h-3.5 w-5'
   return codigo
     ? <img src={`https://flagcdn.com/${codigo.toLowerCase()}.svg`} crossOrigin="anonymous" alt="" className={`${tam} shrink-0 rounded-sm object-cover ring-1 ring-slate-200`} />
     : <span className={`${tam} shrink-0 rounded-sm bg-slate-200`} />
 }
 const porcentaje = (p: Nacionalidad) => (p.pct === 0 && p.n > 0 ? '<1%' : `${p.pct}%`)
+function Nacionalidades({ paises }: { paises: Nacionalidad[] }) {
+  if (!paises.length) return <p className="text-sm text-gris">Sin datos.</p>
+  const [primero, ...resto] = paises
+  return (
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="flex items-center gap-3">
+        <Bandera codigo={primero.codigo} grande />
+        <div>
+          <div className={`text-2xl leading-tight font-bold tabular-nums ${primero.codigo === 'CL' && primero.pct >= 60 ? 'text-acento' : ''}`}>{porcentaje(primero)}</div>
+          <div className="text-xs text-gris">{primero.pais}</div>
+        </div>
+      </div>
+      {resto.length > 0 && (
+        <ul className="flex flex-1 flex-wrap gap-x-4 gap-y-1.5 border-l border-slate-200 pl-6 text-sm">
+          {resto.map((p) => (
+            <li key={p.pais} className="flex items-center gap-1.5 whitespace-nowrap">
+              <Bandera codigo={p.codigo} />
+              <span>{p.pais}</span>
+              <span className="font-semibold tabular-nums">{porcentaje(p)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+const svg = (hijos: ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">{hijos}</svg>
+)
+const AUTO = svg(<><rect x="1" y="11" width="22" height="9" rx="2" /><path d="M5 11L7 6h10l2 5" /><circle cx="7" cy="20" r="2" /><circle cx="17" cy="20" r="2" /></>)
+const CAJA = svg(<><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z" /><path d="M3 8l9 5 9-5M12 13v8" /></>)
+const PATA = svg(<><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><circle cx="4" cy="8" r="2" /><path d="M9 10a5 5 0 0 1 6 0l3 6.5a2 2 0 0 1-2 3H8a2 2 0 0 1-2-3L9 10z" /></>)
+const PERSONAS = svg(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>)
+const BILLETE = svg(<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" /></>)
+const BANDERA = svg(<><path d="M4 22V4" /><path d="M4 4h13l-2 4 2 4H4" /></>)
